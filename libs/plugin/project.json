@@ -51,13 +51,13 @@
 		"publish-next": {
 			"command": "npm publish --tag=next",
 			"options": {
-				"cwd": "{workspaceRoot}/dist/{projectRoot}"
+				"cwd": "{workspaceRoot}/dist/release/{projectRoot}"
 			}
 		},
 		"publish": {
 			"command": "npm publish",
 			"options": {
-				"cwd": "{workspaceRoot}/dist/{projectRoot}"
+				"cwd": "{workspaceRoot}/dist/release/{projectRoot}"
 			}
 		}
 	}

@@ -13,72 +13,74 @@
 		"lib": ["es2022", "es2020", "dom"],
 		"skipLibCheck": true,
 		"skipDefaultLibCheck": true,
-		"baseUrl": ".",
 		"paths": {
-			"angular-three": ["libs/core/src/index.ts", "./node_modules/angular-three"],
-			"angular-three-cannon": ["libs/cannon/src/index.ts"],
-			"angular-three-cannon/body": ["libs/cannon/body/src/index.ts"],
-			"angular-three-cannon/constraint": ["libs/cannon/constraint/src/index.ts"],
-			"angular-three-cannon/debug": ["libs/cannon/debug/src/index.ts"],
-			"angular-three-ecctrl": ["libs/ecctrl/src/index.ts"],
-			"angular-three-ecctrl/animation": ["libs/ecctrl/animation/src/index.ts"],
-			"angular-three-ecctrl/camera": ["libs/ecctrl/camera/src/index.ts"],
-			"angular-three-ecctrl/curves": ["libs/ecctrl/curves/src/index.ts"],
-			"angular-three-ecctrl/gravity": ["libs/ecctrl/gravity/src/index.ts"],
-			"angular-three-ecctrl/input": ["libs/ecctrl/input/src/index.ts"],
-			"angular-three-ecctrl/time": ["libs/ecctrl/time/src/index.ts"],
-			"angular-three-ecctrl/vehicle": ["libs/ecctrl/vehicle/src/index.ts"],
-			"angular-three-plugin": ["libs/plugin/src/index.ts"],
-			"angular-three-postprocessing": ["libs/postprocessing/src/index.ts"],
-			"angular-three-postprocessing/n8ao": ["libs/postprocessing/n8ao/src/index.ts"],
-			"angular-three-rapier": ["libs/rapier/src/index.ts"],
-			"angular-three-rapier/addons": ["libs/rapier/addons/src/index.ts"],
-			"angular-three-soba": ["libs/soba/src/index.ts", "./node_modules/angular-three-soba"],
+			"angular-three": ["./libs/core/src/index.ts", "./node_modules/angular-three"],
+			"angular-three-cannon": ["./libs/cannon/src/index.ts"],
+			"angular-three-cannon/body": ["./libs/cannon/body/src/index.ts"],
+			"angular-three-cannon/constraint": ["./libs/cannon/constraint/src/index.ts"],
+			"angular-three-cannon/debug": ["./libs/cannon/debug/src/index.ts"],
+			"angular-three-ecctrl": ["./libs/ecctrl/src/index.ts"],
+			"angular-three-ecctrl/animation": ["./libs/ecctrl/animation/src/index.ts"],
+			"angular-three-ecctrl/camera": ["./libs/ecctrl/camera/src/index.ts"],
+			"angular-three-ecctrl/curves": ["./libs/ecctrl/curves/src/index.ts"],
+			"angular-three-ecctrl/gravity": ["./libs/ecctrl/gravity/src/index.ts"],
+			"angular-three-ecctrl/input": ["./libs/ecctrl/input/src/index.ts"],
+			"angular-three-ecctrl/time": ["./libs/ecctrl/time/src/index.ts"],
+			"angular-three-ecctrl/vehicle": ["./libs/ecctrl/vehicle/src/index.ts"],
+			"angular-three-plugin": ["./libs/plugin/src/index.ts"],
+			"angular-three-postprocessing": ["./libs/postprocessing/src/index.ts"],
+			"angular-three-postprocessing/n8ao": ["./libs/postprocessing/n8ao/src/index.ts"],
+			"angular-three-rapier": ["./libs/rapier/src/index.ts"],
+			"angular-three-rapier/addons": ["./libs/rapier/addons/src/index.ts"],
+			"angular-three-soba": ["./libs/soba/src/index.ts", "./node_modules/angular-three-soba"],
 			"angular-three-soba/abstractions": [
-				"libs/soba/abstractions/src/index.ts",
+				"./libs/soba/abstractions/src/index.ts",
 				"./node_modules/angular-three-soba/abstractions"
 			],
 			"angular-three-soba/cameras": [
-				"libs/soba/cameras/src/index.ts",
+				"./libs/soba/cameras/src/index.ts",
 				"./node_modules/angular-three-soba/cameras"
 			],
 			"angular-three-soba/controls": [
-				"libs/soba/controls/src/index.ts",
+				"./libs/soba/controls/src/index.ts",
 				"./node_modules/angular-three-soba/controls"
 			],
-			"angular-three-soba/gizmos": ["libs/soba/gizmos/src/index.ts", "./node_modules/angular-three-soba/gizmos"],
+			"angular-three-soba/gizmos": [
+				"./libs/soba/gizmos/src/index.ts",
+				"./node_modules/angular-three-soba/gizmos"
+			],
 			"angular-three-soba/loaders": [
-				"libs/soba/loaders/src/index.ts",
+				"./libs/soba/loaders/src/index.ts",
 				"./node_modules/angular-three-soba/loaders"
 			],
 			"angular-three-soba/materials": [
-				"libs/soba/materials/src/index.ts",
+				"./libs/soba/materials/src/index.ts",
 				"./node_modules/angular-three-soba/materials"
 			],
-			"angular-three-soba/misc": ["libs/soba/misc/src/index.ts", "./node_modules/angular-three-soba/misc"],
+			"angular-three-soba/misc": ["./libs/soba/misc/src/index.ts", "./node_modules/angular-three-soba/misc"],
 			"angular-three-soba/performances": [
-				"libs/soba/performances/src/index.ts",
+				"./libs/soba/performances/src/index.ts",
 				"./node_modules/angular-three-soba/performances"
 			],
 			"angular-three-soba/shaders": [
-				"libs/soba/shaders/src/index.ts",
+				"./libs/soba/shaders/src/index.ts",
 				"./node_modules/angular-three-soba/shaders"
 			],
 			"angular-three-soba/staging": [
-				"libs/soba/staging/src/index.ts",
+				"./libs/soba/staging/src/index.ts",
 				"./node_modules/angular-three-soba/staging"
 			],
-			"angular-three-soba/stats": ["libs/soba/stats/src/index.ts", "./node_modules/angular-three-soba/stats"],
+			"angular-three-soba/stats": ["./libs/soba/stats/src/index.ts", "./node_modules/angular-three-soba/stats"],
 			"angular-three-soba/vanilla-exports": [
-				"libs/soba/vanilla-exports/src/index.ts",
+				"./libs/soba/vanilla-exports/src/index.ts",
 				"./node_modules/angular-three-soba/vanilla-exports"
 			],
-			"angular-three-theatre": ["libs/theatre/src/index.ts"],
-			"angular-three-tweakpane": ["libs/tweakpane/src/index.ts"],
-			"angular-three-tweakpane/curve": ["libs/tweakpane/curve/src/index.ts"],
-			"angular-three/dom": ["libs/core/dom/src/index.ts", "./node_modules/angular-three/dom"],
-			"angular-three/nativescript": ["libs/core/nativescript/src/index.ts"],
-			"angular-three/testing": ["libs/core/testing/src/index.ts"]
+			"angular-three-theatre": ["./libs/theatre/src/index.ts"],
+			"angular-three-tweakpane": ["./libs/tweakpane/src/index.ts"],
+			"angular-three-tweakpane/curve": ["./libs/tweakpane/curve/src/index.ts"],
+			"angular-three/dom": ["./libs/core/dom/src/index.ts", "./node_modules/angular-three/dom"],
+			"angular-three/nativescript": ["./libs/core/nativescript/src/index.ts"],
+			"angular-three/testing": ["./libs/core/testing/src/index.ts"]
 		}
 	},
 	"exclude": ["node_modules", "tmp"]

@@ -1,4 +1,11 @@
+packages:
+    - tools/release-toolchain
+
+# Required by pnpm deploy to materialize only the release toolchain from the lockfile.
+injectWorkspacePackages: true
+
 allowBuilds:
+    '@parcel/watcher': false
     '@swc/core': false
     cypress: false
     esbuild: false

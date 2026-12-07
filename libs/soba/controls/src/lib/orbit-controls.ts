@@ -1,4 +1,12 @@
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, effect, input, output } from '@angular/core';
+import {
+	Component,
+	computed,
+	CUSTOM_ELEMENTS_SCHEMA,
+	effect,
+	input,
+	output,
+	type OutputEmitterRef,
+} from '@angular/core';
 import {
 	beforeRender,
 	injectStore,
@@ -120,7 +128,7 @@ export class NgtsOrbitControls {
 		'enableDamping',
 	]);
 
-	changed = output<OrbitControlsChangeEvent>();
+	changed: OutputEmitterRef<OrbitControlsChangeEvent> = output<OrbitControlsChangeEvent>();
 	started = output<THREE.Event>();
 	ended = output<THREE.Event>();
 

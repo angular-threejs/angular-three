@@ -47,7 +47,7 @@
 		},
 		"nx-release-publish": {
 			"options": {
-				"packageRoot": "dist/libs/{projectName}"
+				"packageRoot": "dist/release/libs/{projectName}"
 			}
 		},
 		"@nx/js:tsc": {
@@ -191,7 +191,7 @@
 			"preVersionCommand": "pnpm package",
 			"currentVersionResolver": "git-tag",
 			"preserveLocalDependencyProtocols": false,
-			"manifestRootsToUpdate": ["dist/libs/{projectName}"]
+			"manifestRootsToUpdate": ["dist/release/libs/{projectName}"]
 		},
 		"conventionalCommits": {
 			"types": {
