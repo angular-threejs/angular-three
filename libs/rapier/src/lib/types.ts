@@ -66,7 +66,7 @@ export interface NgtrPhysicsOptions {
 	predictionDistance: number;
 
 	/**
-	 * Minimum number of dynamic bodies in each active island
+	 * Minimum number of dynamic bodies in each active island, on Rapier versions that expose this setting.
 	 *
 	 * @defaultValue 128
 	 */

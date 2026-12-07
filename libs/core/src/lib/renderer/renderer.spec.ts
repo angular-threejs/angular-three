@@ -20,7 +20,16 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgtTestBed } from 'angular-three/testing';
-import { BoxGeometry, Color, Group, Layers, Mesh, MeshStandardMaterial, Raycaster } from 'three';
+import {
+	BoxGeometry,
+	Color,
+	Float32BufferAttribute,
+	Group,
+	Layers,
+	Mesh,
+	MeshStandardMaterial,
+	Raycaster,
+} from 'three';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { NgtArgs } from '../directives/args';
 import { NgtHTML, provideHTMLDomElement } from '../html';
@@ -207,6 +216,29 @@ describe('NgtRenderer2 integration', () => {
 		removeThreeChild(child, parent, false);
 		expect(secondAttach).toHaveBeenCalledOnce();
 		expect(cleanup).toHaveBeenCalledOnce();
+	});
+
+	it('removes a buffer attribute key on detach when the geometry did not have that attribute', () => {
+		const geometry = prepare(new BoxGeometry(), 'ngt-box-geometry');
+		const attribute = prepare(new Float32BufferAttribute([1, 0, 0], 3), 'ngt-float32-buffer-attribute');
+		getInstanceState(attribute)!.attach = ['attributes', 'color'];
+
+		attachThreeNodes(geometry, attribute);
+		expect(geometry.getAttribute('color')).toBe(attribute);
+		removeThreeChild(attribute, geometry);
+		expect(Object.hasOwn(geometry.attributes, 'color')).toBe(false);
+	});
+
+	it('restores the original geometry buffer attribute when a replacement detaches', () => {
+		const geometry = prepare(new BoxGeometry(), 'ngt-box-geometry');
+		const original = geometry.getAttribute('position');
+		const attribute = prepare(new Float32BufferAttribute([1, 0, 0], 3), 'ngt-float32-buffer-attribute');
+		getInstanceState(attribute)!.attach = ['attributes', 'position'];
+
+		attachThreeNodes(geometry, attribute);
+		expect(geometry.getAttribute('position')).toBe(attribute);
+		removeThreeChild(attribute, geometry);
+		expect(geometry.getAttribute('position')).toBe(original);
 	});
 
 	it('disposes an owned Three instance exactly once when its Angular view is destroyed', async () => {

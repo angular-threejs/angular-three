@@ -36,7 +36,8 @@ interface ShapesGLTF extends GLTF {
 							anisotropy: 0.1,
 							iridescence: 1,
 							iridescenceIOR: 1,
-							iridescenceThicknessRange: [0, 1400],
+							iridescenceThicknessMinimum: 0,
+							iridescenceThicknessMaximum: 1400,
 						}"
 					/>
 				</ngt-mesh>

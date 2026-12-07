@@ -61,6 +61,17 @@ export function detach(parent: NgtInstanceNode, child: NgtInstanceNode, attachPr
 			// represented by a transformed value (for example, a THREE.Color), so their
 			// detach path remains unconditional.
 			if (childInstanceState.type !== 'ngt-value' && attachedValue !== child) return;
+			// Three enumerates the attribute map during disposal and expects a buffer
+			// attribute at every key. Restore an absent attribute by deleting the key.
+			if (
+				parent['isBufferGeometry'] === true &&
+				attachProp.length === 2 &&
+				attachProp[0] === 'attributes' &&
+				previousAttach === undefined
+			) {
+				parent['deleteAttribute'](attachProp[1]);
+				return;
+			}
 			attach(parent, previousAttach, attachProp, childInstanceState.type === 'ngt-value');
 		} else (previousAttach as (() => void) | undefined)?.();
 	}

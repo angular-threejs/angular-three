@@ -32,7 +32,8 @@
 			}
 		},
 		"test": {
-			"executor": "@analogjs/vitest-angular:test"
+			"executor": "@analogjs/vitest-angular:test",
+			"options": { "pool": "threads" }
 		},
 		"storybook": {
 			"executor": "@storybook/angular:start-storybook",

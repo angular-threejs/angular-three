@@ -189,7 +189,6 @@ export const MeshRefractionMaterial = shaderMaterial(
   }
 
   #include <common>
-  #include <cube_uv_reflection_fragment>
 
   #ifdef ENVMAP_TYPE_CUBEM
     vec4 textureGradient(samplerCube envMap, vec3 rayDirection, vec3 directionCamPerfect) {

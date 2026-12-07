@@ -25,7 +25,8 @@
 			}
 		},
 		"test": {
-			"executor": "@analogjs/vitest-angular:test"
+			"executor": "@analogjs/vitest-angular:test",
+			"options": { "pool": "threads" }
 		},
 		"publish-next": {
 			"command": "npm publish --tag=next",

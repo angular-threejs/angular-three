@@ -99,7 +99,7 @@ export function rapierQuaternionToQuaternion({ x, y, z, w }: RapierQuaternion) {
  */
 export function vector3ToRapierVector(v: NgtVector3) {
 	if (Array.isArray(v)) {
-		return new RapierVector3(v[0], v[1], v[2]);
+		return new RapierVector3(v[0], v[1], v[2] ?? 0);
 	}
 
 	if (typeof v === 'number') {

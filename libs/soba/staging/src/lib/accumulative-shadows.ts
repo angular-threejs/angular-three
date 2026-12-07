@@ -278,19 +278,25 @@ export class NgtsAccumulativeShadows {
 			material.alphaTest = Math.min(this.alphaTest(), material.alphaTest + this.alphaTest() / this.blend());
 		}
 
-		// Switch accumulative lights on
-		this.lightsRef().nativeElement.visible = true;
-		// Collect scene lights and meshes
-		this.pLM().prepare();
+		const lights = this.lightsRef().nativeElement;
+		const lightMap = this.pLM();
+		const { scene, camera } = this.store.snapshot;
+		const environment = scene.environment;
 
-		// Update the lightmap and the accumulative lights
-		for (let i = 0; i < frames; i++) {
-			this.lightsMap.forEach((lightUpdate) => lightUpdate());
-			this.pLM().update(this.store.snapshot.camera, this.blend());
+		lights.visible = true;
+		try {
+			lightMap.prepare();
+			// Since Three r187, the Lambert bake material also receives environment light.
+			// Only the accumulative lights should illuminate the lightmap.
+			scene.environment = null;
+			for (let i = 0; i < frames; i++) {
+				this.lightsMap.forEach((lightUpdate) => lightUpdate());
+				lightMap.update(camera, this.blend());
+			}
+		} finally {
+			scene.environment = environment;
+			lights.visible = false;
+			lightMap.finish();
 		}
-		// Switch lights off
-		this.lightsRef().nativeElement.visible = false;
-		// Restore lights and meshes
-		this.pLM().finish();
 	}
 }

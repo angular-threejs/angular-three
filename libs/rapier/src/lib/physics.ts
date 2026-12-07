@@ -257,7 +257,8 @@ export class NgtrPhysics {
 		world.proxy.integrationParameters.numSolverIterations = this.numSolverIterations();
 		world.proxy.integrationParameters.numInternalPgsIterations = this.numInternalPgsIterations();
 		world.proxy.integrationParameters.normalizedAllowedLinearError = this.allowedLinearError();
-		world.proxy.integrationParameters.minIslandSize = this.minIslandSize();
+		const parameters = world.proxy.integrationParameters;
+		if ('minIslandSize' in parameters) parameters.minIslandSize = this.minIslandSize();
 		world.proxy.integrationParameters.maxCcdSubsteps = this.maxCcdSubsteps();
 		world.proxy.integrationParameters.normalizedPredictionDistance = this.predictionDistance();
 		world.proxy.integrationParameters.contact_natural_frequency = this.contactNaturalFrequency();
