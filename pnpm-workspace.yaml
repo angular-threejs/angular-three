@@ -1,9 +1,3 @@
-packages:
-    - tools/release-toolchain
-
-# Required by pnpm deploy to materialize only the release toolchain from the lockfile.
-injectWorkspacePackages: true
-
 allowBuilds:
     '@parcel/watcher': false
     '@swc/core': false
@@ -14,6 +8,3 @@ allowBuilds:
     nx: false
     sharp: false
     unrs-resolver: false
-
-patchedDependencies:
-    '@nx/angular': patches/@nx__angular.patch

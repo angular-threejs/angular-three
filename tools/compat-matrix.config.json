@@ -4,7 +4,19 @@
 	"description": "Compatibility matrix for angular-three ecosystem packages",
 	"combined": [
 		{
-			"angularThree": ">=4.0.0",
+			"angularThree": ">=4.4.0 <5.0.0",
+			"three": ">=0.157.0 <0.183.0",
+			"angular": ">=22.3.2 <23.0.0",
+			"ngxtension": ">=3.0.0"
+		},
+		{
+			"angularThree": "4.3.0",
+			"three": ">=0.157.0 <0.183.0",
+			"angular": ">=20.0.0 <23.0.0",
+			"ngxtension": ">=3.0.0"
+		},
+		{
+			"angularThree": ">=4.0.0 <4.3.0",
 			"three": ">=0.157.0 <0.183.0",
 			"angular": ">=20.0.0 <22.0.0",
 			"ngxtension": ">=3.0.0"

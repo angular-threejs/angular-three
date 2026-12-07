@@ -13,6 +13,15 @@ Angular Three follows a modified semantic versioning scheme to balance stability
 > **Why this approach?**
 > Three.js releases frequently, and following true semver would exhaust major version numbers quickly. By using minor versions for Three.js breaking changes, we maintain a practical versioning scheme while clearly communicating compatibility boundaries.
 
+## Angular compatibility
+
+| Angular version                 | Angular Three                                       |
+| ------------------------------- | --------------------------------------------------- |
+| 20.x, 21.x, or 22 before 22.3.2 | Pin `4.3.0` for each Angular Three package you use. |
+| 22.3.2 and later 22.x           | Use `4.4.0` or later in the 4.4 release line.       |
+
+For older Angular apps, use exact versions (`4.3.0`, not `^4.3.0`) so your package manager doesn’t upgrade to the newer compiler requirement.
+
 ## Netlify Status
 
 - Angular Three: [![Angular Three Netlify Status](https://api.netlify.com/api/v1/badges/63a4face-28af-41d4-8b42-003c80c8cff0/deploy-status)](https://app.netlify.com/sites/angularthree/deploys)

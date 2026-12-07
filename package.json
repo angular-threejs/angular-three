@@ -75,7 +75,6 @@
 		"jiti": "2.6.1",
 		"jsdom": "27.4.0",
 		"jsonc-eslint-parser": "^2.4.2",
-		"ng-packagr": "22.3.0",
 		"node-three-gltf": "^2.1.0",
 		"nx": "24.1.1",
 		"path-browserify": "^1.0.1",

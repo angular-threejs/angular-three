@@ -22,13 +22,18 @@
 	],
 	"license": "MIT",
 	"peerDependencies": {
-		"@angular/common": ">=20.0.0 <23.0.0",
-		"@angular/core": ">=20.0.0 <23.0.0",
+		"@angular/common": ">=22.3.2 <23.0.0",
+		"@angular/core": ">=22.3.2 <23.0.0",
 		"ngxtension": ">=3.0.0",
 		"three": ">=0.157.0 <0.183.0"
 	},
 	"dependencies": {
 		"tslib": "^2.7.0"
+	},
+	"exports": {
+		".": "./src/index.ts",
+		"./dom": "./dom/src/index.ts",
+		"./testing": "./testing/src/index.ts"
 	},
 	"web-types": [
 		"./web-types.json",

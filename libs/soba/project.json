@@ -7,18 +7,28 @@
 	"tags": [],
 	"targets": {
 		"build": {
-			"executor": "@nx/angular:package",
+			"executor": "@angular/build:library",
 			"outputs": ["{workspaceRoot}/dist/{projectRoot}"],
 			"defaultConfiguration": "production",
 			"options": {
-				"project": "libs/soba/ng-package.json",
-				"tsConfig": "libs/soba/tsconfig.lib.json"
+				"tsConfig": "libs/soba/tsconfig.lib.json",
+				"outputPath": "dist/libs/soba",
+				"assets": [
+					{
+						"input": "libs/soba/shaders/assets/",
+						"glob": "**/*",
+						"output": "assets"
+					}
+				]
 			},
 			"configurations": {
 				"production": {
-					"tsConfig": "libs/soba/tsconfig.lib.prod.json"
+					"tsConfig": "libs/soba/tsconfig.lib.prod.json",
+					"compilationMode": "partial"
 				},
-				"development": {}
+				"development": {
+					"compilationMode": "full"
+				}
 			}
 		},
 		"test": {
