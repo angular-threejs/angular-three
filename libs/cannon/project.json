@@ -7,18 +7,21 @@
 	"tags": [],
 	"targets": {
 		"build": {
-			"executor": "@nx/angular:package",
+			"executor": "@angular/build:library",
 			"outputs": ["{workspaceRoot}/dist/{projectRoot}"],
 			"defaultConfiguration": "production",
 			"options": {
-				"project": "libs/cannon/ng-package.json",
-				"tsConfig": "libs/cannon/tsconfig.lib.json"
+				"tsConfig": "libs/cannon/tsconfig.lib.json",
+				"outputPath": "dist/libs/cannon"
 			},
 			"configurations": {
 				"production": {
-					"tsConfig": "libs/cannon/tsconfig.lib.prod.json"
+					"tsConfig": "libs/cannon/tsconfig.lib.prod.json",
+					"compilationMode": "partial"
 				},
-				"development": {}
+				"development": {
+					"compilationMode": "full"
+				}
 			}
 		},
 		"test": {

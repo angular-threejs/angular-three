@@ -23,11 +23,24 @@
 	],
 	"license": "MIT",
 	"exports": {
-		"./assets/*": "./assets/*"
+		".": "./src/index.ts",
+		"./assets/*": "./assets/*",
+		"./abstractions": "./abstractions/src/index.ts",
+		"./cameras": "./cameras/src/index.ts",
+		"./controls": "./controls/src/index.ts",
+		"./gizmos": "./gizmos/src/index.ts",
+		"./loaders": "./loaders/src/index.ts",
+		"./materials": "./materials/src/index.ts",
+		"./misc": "./misc/src/index.ts",
+		"./performances": "./performances/src/index.ts",
+		"./shaders": "./shaders/src/index.ts",
+		"./staging": "./staging/src/index.ts",
+		"./stats": "./stats/src/index.ts",
+		"./vanilla-exports": "./vanilla-exports/src/index.ts"
 	},
 	"peerDependencies": {
-		"@angular/common": ">=20.0.0 <23.0.0",
-		"@angular/core": ">=20.0.0 <23.0.0",
+		"@angular/common": ">=22.3.2 <23.0.0",
+		"@angular/core": ">=22.3.2 <23.0.0",
 		"@monogrid/gainmap-js": "^3.0.0",
 		"@pmndrs/vanilla": "^1.24.0",
 		"camera-controls": "^2.8.0",

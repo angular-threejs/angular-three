@@ -7,18 +7,21 @@
 	"tags": [],
 	"targets": {
 		"build": {
-			"executor": "@nx/angular:package",
+			"executor": "@angular/build:library",
 			"outputs": ["{workspaceRoot}/dist/{projectRoot}"],
 			"defaultConfiguration": "production",
 			"options": {
-				"project": "libs/core/ng-package.json",
-				"tsConfig": "libs/core/tsconfig.lib.json"
+				"tsConfig": "libs/core/tsconfig.lib.json",
+				"outputPath": "dist/libs/core"
 			},
 			"configurations": {
 				"production": {
-					"tsConfig": "libs/core/tsconfig.lib.prod.json"
+					"tsConfig": "libs/core/tsconfig.lib.prod.json",
+					"compilationMode": "partial"
 				},
-				"development": {}
+				"development": {
+					"compilationMode": "full"
+				}
 			}
 		},
 		"test": {

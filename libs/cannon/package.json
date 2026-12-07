@@ -23,8 +23,8 @@
 	],
 	"license": "MIT",
 	"peerDependencies": {
-		"@angular/common": ">=20.0.0 <23.0.0",
-		"@angular/core": ">=20.0.0 <23.0.0",
+		"@angular/common": ">=22.3.2 <23.0.0",
+		"@angular/core": ">=22.3.2 <23.0.0",
 		"@pmndrs/cannon-worker-api": "^2.0.0",
 		"cannon-es": ">=0.20.0 <0.21.0",
 		"cannon-es-debugger": "^1.0.0",
@@ -38,5 +38,11 @@
 	"dependencies": {
 		"tslib": "^2.7.0"
 	},
-	"sideEffects": false
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.ts",
+		"./body": "./body/src/index.ts",
+		"./constraint": "./constraint/src/index.ts",
+		"./debug": "./debug/src/index.ts"
+	}
 }

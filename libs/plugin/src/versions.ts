@@ -1,5 +1,5 @@
 /** Default version of angular-three to install */
-export const ANGULAR_THREE_VERSION = '^4.0.0';
+export const ANGULAR_THREE_VERSION = '^5.0.0';
 /** Default version of three to install */
 export const THREE_VERSION = '^0.182.0';
 /** Default version of @types/three to install */

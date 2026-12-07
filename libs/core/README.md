@@ -1,6 +1,8 @@
 # `angular-three`
 
-A custom Renderer for Angular 20+ that uses Three.js to render 3D scenes.
+A custom renderer that uses Three.js to render 3D scenes in Angular.
+
+Angular Three `5.x` requires Angular `22.3.2` or later in the Angular 22 line. If your app uses an older Angular version, stay on `4.3.0` for Angular Three and its companion packages.
 
 ## Documentation
 

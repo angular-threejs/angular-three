@@ -36,7 +36,7 @@ The required tool versions are declared in [`mise.toml`](./mise.toml) and are se
 
 ### Building release packages
 
-Development builds and tests use Angular 22. `pnpm package` (also run by `nx release`) builds the publishable tarball inputs in `dist/release/libs` with the isolated Angular 20 toolchain in `tools/release-toolchain`. This keeps the packages installable in Angular 20, 21, and 22 applications. Do not publish development builds from `dist/libs`.
+Production builds of the Angular libraries use `@angular/build:library` and partial compilation. Its entry points are declared in each library’s `package.json` exports. `pnpm package` (also run by `nx release`) runs the production builds, adds generated metadata, and copies the packages to `dist/release/libs` for versioning and publishing.
 
 When changing a dependency used by both workspaces, update its range in both manifests unless the toolchains require different versions.
 

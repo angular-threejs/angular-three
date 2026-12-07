@@ -22,8 +22,8 @@
 	],
 	"license": "MIT",
 	"peerDependencies": {
-		"@angular/common": ">=20.0.0 <23.0.0",
-		"@angular/core": ">=20.0.0 <23.0.0",
+		"@angular/common": ">=22.3.2 <23.0.0",
+		"@angular/core": ">=22.3.2 <23.0.0",
 		"maath": ">=0.10.0 <0.11.0",
 		"n8ao": ">=1.9.4 <2.0.0",
 		"postprocessing": "^6.0.0",
@@ -42,5 +42,9 @@
 	"web-types": [
 		"../../node_modules/angular-three/web-types.json",
 		"node_modules/angular-three/web-types.json"
-	]
+	],
+	"exports": {
+		".": "./src/index.ts",
+		"./n8ao": "./n8ao/src/index.ts"
+	}
 }
