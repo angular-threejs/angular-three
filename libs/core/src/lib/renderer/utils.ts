@@ -7,7 +7,8 @@ import { attach, detach } from '../utils/attach';
 import { is } from '../utils/is';
 import type { SignalState } from '../utils/signal-state';
 import { NGT_DOM_PARENT_FLAG, NGT_GET_NODE_ATTRIBUTE_FLAG } from './constants';
-import { NgtRendererClassId, NgtRendererNode } from './state';
+import { NgtRendererClassId, NgtRendererNode, removeRendererChildNode } from './state';
+import { isRendererViewNode } from './view-lifetime';
 
 export function kebabToPascal(str: string): string {
 	if (!str) return str; // Handle empty input
@@ -242,14 +243,16 @@ export function internalDestroyNode(
 
 	for (const child of rS[NgtRendererClassId.children].slice()) {
 		const destructionOwner = rS[NgtRendererClassId.ownedNodes] ? node : rS[NgtRendererClassId.owner];
-		const childOwner = child.__ngt_renderer__[NgtRendererClassId.owner];
+		const childState = child.__ngt_renderer__;
+		const childOwner = childState[NgtRendererClassId.owner];
 		removeChild?.(node, child);
-		if (destructionOwner && childOwner && childOwner !== destructionOwner) continue;
+		if (isRendererViewNode(childState) || (destructionOwner && childOwner && childOwner !== destructionOwner))
+			continue;
 		internalDestroyNode(child, removeChild);
 	}
 
-	// clear out parent if haven't
-	rS[NgtRendererClassId.parent] = undefined;
+	const logicalParent = rS[NgtRendererClassId.parent];
+	if (logicalParent) removeRendererChildNode(logicalParent, node);
 	// clear out children
 	rS[NgtRendererClassId.children].length = 0;
 
