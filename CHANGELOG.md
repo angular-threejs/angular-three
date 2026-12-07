@@ -1,3 +1,18 @@
+## 4.3.0 (2026-12-07)
+
+### 🚀 Features
+
+- support angular 22 ([#97](https://github.com/angular-threejs/angular-three/pull/97))
+
+### 🩹 Fixes
+
+- **plugin:** rename aux generator paths reserved on Windows ([#94](https://github.com/angular-threejs/angular-three/pull/94))
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+- qagwaai
+
 ## 4.2.4 (2026-07-15)
 
 ### 🚀 Features
