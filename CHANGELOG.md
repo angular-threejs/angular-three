@@ -1,3 +1,82 @@
+# 5.0.0 (2026-12-07)
+
+### 🚀 Features
+
+- ⚠️  migrate to the angular library builder ([#98](https://github.com/angular-threejs/angular-three/pull/98))
+
+### ⚠️  Breaking Changes
+
+- migrate to the angular library builder  ([#98](https://github.com/angular-threejs/angular-three/pull/98))
+  Angular Three 5 requires Angular >=22.3.2 <23.0.0. Apps on Angular 20, 21, or earlier Angular 22 versions should stay on Angular Three 4.3.0."
+  M	CONTRIBUTING.md
+  M	README.md
+  D	libs/cannon/body/ng-package.json
+  D	libs/cannon/constraint/ng-package.json
+  D	libs/cannon/debug/ng-package.json
+  D	libs/cannon/ng-package.json
+  M	libs/cannon/package.json
+  M	libs/cannon/project.json
+  M	libs/core/README.md
+  D	libs/core/dom/ng-package.json
+  D	libs/core/ng-package.json
+  M	libs/core/package.json
+  M	libs/core/project.json
+  D	libs/core/testing/ng-package.json
+  D	libs/ecctrl/animation/ng-package.json
+  D	libs/ecctrl/camera/ng-package.json
+  D	libs/ecctrl/curves/ng-package.json
+  D	libs/ecctrl/gravity/ng-package.json
+  D	libs/ecctrl/input/ng-package.json
+  D	libs/ecctrl/ng-package.json
+  M	libs/ecctrl/package.json
+  M	libs/ecctrl/project.json
+  D	libs/ecctrl/time/ng-package.json
+  D	libs/ecctrl/vehicle/ng-package.json
+  M	libs/plugin/src/versions.ts
+  D	libs/postprocessing/n8ao/ng-package.json
+  D	libs/postprocessing/ng-package.json
+  M	libs/postprocessing/package.json
+  M	libs/postprocessing/project.json
+  D	libs/rapier/addons/ng-package.json
+  D	libs/rapier/ng-package.json
+  M	libs/rapier/package.json
+  M	libs/rapier/project.json
+  D	libs/soba/abstractions/ng-package.json
+  D	libs/soba/cameras/ng-package.json
+  D	libs/soba/controls/ng-package.json
+  D	libs/soba/gizmos/ng-package.json
+  D	libs/soba/loaders/ng-package.json
+  D	libs/soba/materials/ng-package.json
+  D	libs/soba/misc/ng-package.json
+  D	libs/soba/ng-package.json
+  M	libs/soba/package.json
+  D	libs/soba/performances/ng-package.json
+  M	libs/soba/project.json
+  D	libs/soba/shaders/ng-package.json
+  M	libs/soba/src/index.ts
+  D	libs/soba/staging/ng-package.json
+  D	libs/soba/stats/ng-package.json
+  D	libs/soba/vanilla-exports/ng-package.json
+  D	libs/theatre/ng-package.json
+  M	libs/theatre/package.json
+  M	libs/theatre/project.json
+  D	libs/tweakpane/curve/ng-package.json
+  D	libs/tweakpane/ng-package.json
+  M	libs/tweakpane/package.json
+  M	libs/tweakpane/project.json
+  M	nx.json
+  M	package.json
+  D	patches/@nx__angular.patch
+  M	pnpm-lock.yaml
+  M	pnpm-workspace.yaml
+  M	tools/compat-matrix.config.json
+  D	tools/release-toolchain/package.json
+  M	tools/scripts/package-release.mjs
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+
 ## 4.3.0 (2026-12-07)
 
 ### 🚀 Features
