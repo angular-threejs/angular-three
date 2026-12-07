@@ -14,12 +14,9 @@ import {
 	ArrayLiteralExpression,
 	CallExpression,
 	Node,
-	NoSubstitutionTemplateLiteral,
-	ObjectLiteralExpression,
 	Project,
 	PropertyAssignment,
 	ScriptKind,
-	StringLiteral,
 	SyntaxKind,
 } from 'ts-morph';
 import { addMetadataJson } from '../../utils';
@@ -106,16 +103,15 @@ export async function initGenerator(tree: Tree, options: InitGeneratorSchema) {
 		choices: Object.keys(applications),
 	});
 
-	const app = applications[appName];
-	const mainTsPath = join(app.sourceRoot, 'main.ts');
-	if (!tree.exists(mainTsPath)) {
-		logger.info(`[NGT] Could not locate main.ts for ${app}`);
-		return await stopSetup(tree, `Could not locate main.ts for ${app}`);
+	const sourceRoot = applications[appName]?.sourceRoot;
+	if (!sourceRoot) {
+		return await stopSetup(tree, `Could not locate the source root for ${appName}`);
 	}
 
+	const mainTsPath = join(sourceRoot, 'main.ts');
 	const mainTsContent = tree.read(mainTsPath, 'utf8');
 
-	if (!mainTsContent.includes('bootstrapApplication')) {
+	if (!mainTsContent?.includes('bootstrapApplication')) {
 		return await stopSetup(tree, `Could not locate bootstrapApplication in ${mainTsPath}`);
 	}
 
@@ -125,6 +121,9 @@ export async function initGenerator(tree: Tree, options: InitGeneratorSchema) {
 	});
 
 	const expressionStatement = mainSourceFile.getStatement((statement) => Node.isExpressionStatement(statement));
+	if (!expressionStatement) {
+		return await stopSetup(tree, `Could not locate bootstrapApplication in ${mainTsPath}`);
+	}
 	let maybeBootstrapCall = expressionStatement.getExpression();
 
 	let foundBootstrapCall = false;
@@ -178,12 +177,11 @@ export async function initGenerator(tree: Tree, options: InitGeneratorSchema) {
 			);
 		}
 
-		const appConfigPath = join(app.sourceRoot, 'app', 'app.config.ts');
-		if (!tree.exists(appConfigPath)) {
-			return await stopSetup(tree, `Could not locate app.config.ts for ${app}`);
-		}
-
+		const appConfigPath = join(sourceRoot, 'app', 'app.config.ts');
 		const appConfigContent = tree.read(appConfigPath, 'utf8');
+		if (appConfigContent === null) {
+			return await stopSetup(tree, `Could not locate app.config.ts for ${appName}`);
+		}
 		const appConfigSourceFile = tsProject.createSourceFile(appConfigPath, appConfigContent, {
 			overwrite: true,
 			scriptKind: ScriptKind.TS,
@@ -220,12 +218,12 @@ export async function initGenerator(tree: Tree, options: InitGeneratorSchema) {
 	const { path: sceneGraphPath } = await prompt<{ path: string }>({
 		type: 'input',
 		name: 'path',
-		message: `Where to generate the SceneGraph component (from ${app.sourceRoot}) ?`,
+		message: `Where to generate the SceneGraph component (from ${sourceRoot}) ?`,
 		result(value) {
 			if (value.endsWith('.ts')) {
 				value = value.slice(0, -3);
 			}
-			return join(app.sourceRoot, value);
+			return join(sourceRoot, value);
 		},
 		validate(value) {
 			if (tree.exists(value + '.ts')) {
@@ -243,21 +241,24 @@ export async function initGenerator(tree: Tree, options: InitGeneratorSchema) {
 
 	const { componentPath } = await prompt<{ componentPath: string }>({
 		type: 'input',
-		message: `Enter the path to the component (from ${app.sourceRoot})`,
+		message: `Enter the path to the component (from ${sourceRoot})`,
 		name: 'componentPath',
 		validate(value) {
-			const fullPath = join(app.sourceRoot, value);
+			const fullPath = join(sourceRoot, value);
 			if (!value.endsWith('.ts') || !tree.exists(fullPath)) {
 				return `[NGT] Please use the path to the component TS file.`;
 			}
 			return true;
 		},
 		result(value) {
-			return join(app.sourceRoot, value);
+			return join(sourceRoot, value);
 		},
 	});
 
 	const componentContent = tree.read(componentPath, 'utf-8');
+	if (componentContent === null) {
+		return await stopSetup(tree, `Could not locate ${componentPath}`);
+	}
 	const componentSourceFile = tsProject.createSourceFile(componentPath, componentContent, {
 		overwrite: true,
 		scriptKind: ScriptKind.TS,
@@ -276,16 +277,21 @@ export async function initGenerator(tree: Tree, options: InitGeneratorSchema) {
 	}
 
 	const componentDecorator = componentDecorators[0];
-	const componentMetadata = componentDecorator.getArguments()[0] as ObjectLiteralExpression;
+	const componentMetadata = componentDecorator.getArguments()[0];
+	if (!Node.isObjectLiteralExpression(componentMetadata)) {
+		return await stopSetup(tree, `Could not read Component metadata in ${componentPath}`);
+	}
 
 	const templateUrlMetadata = componentMetadata.getFirstDescendant((node): node is PropertyAssignment => {
 		return Node.isPropertyAssignment(node) && node.getName() === 'templateUrl';
 	});
 
 	if (templateUrlMetadata) {
-		const templateUrl = (
-			templateUrlMetadata.getInitializer() as StringLiteral | NoSubstitutionTemplateLiteral
-		).getLiteralValue?.();
+		const templateUrlNode = templateUrlMetadata.getInitializer();
+		const templateUrl =
+			Node.isStringLiteral(templateUrlNode) || Node.isNoSubstitutionTemplateLiteral(templateUrlNode)
+				? templateUrlNode.getLiteralValue()
+				: undefined;
 
 		if (!templateUrl) {
 			return await stopSetup(tree, `Could not locate templateUrl in ${componentPath}`);
@@ -293,6 +299,9 @@ export async function initGenerator(tree: Tree, options: InitGeneratorSchema) {
 
 		const templateUrlPath = join(dirname(componentPath), templateUrl);
 		const templateContent = tree.read(templateUrlPath, 'utf8');
+		if (templateContent === null) {
+			return await stopSetup(tree, `Could not locate ${templateUrlPath}`);
+		}
 
 		tree.write(
 			templateUrlPath,
@@ -306,7 +315,10 @@ export async function initGenerator(tree: Tree, options: InitGeneratorSchema) {
 			return Node.isPropertyAssignment(node) && node.getName() === 'template';
 		});
 
-		const template = templateMetadata.getInitializer() as NoSubstitutionTemplateLiteral;
+		const template = templateMetadata?.getInitializer();
+		if (!Node.isStringLiteral(template) && !Node.isNoSubstitutionTemplateLiteral(template)) {
+			return await stopSetup(tree, `Could not locate a static inline template in ${componentPath}`);
+		}
 		template.setLiteralValue(`
 ${options.sceneGraph === 'append' ? template.getLiteralValue() : ''}
 <ngt-canvas>

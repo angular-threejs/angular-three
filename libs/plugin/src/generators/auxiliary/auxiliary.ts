@@ -55,7 +55,7 @@ export async function auxGenerator(tree: Tree) {
 		],
 	});
 
-	const packagesToAdd = {};
+	const packagesToAdd: Record<string, string> = {};
 
 	for (const pkg of packages) {
 		const exist = packageJson['dependencies']?.[pkg] || packageJson['devDependencies']?.[pkg];

@@ -4,7 +4,7 @@
  * Generates a compatibility matrix JSON file that can be fetched by documentation sites
  * to render compatibility tables.
  *
- * Output: dist/libs/plugin/compat-matrix.json (also copied to tools/ for git versioning)
+ * Output: dist/release/libs/plugin/compat-matrix.json (also copied to tools/ for git versioning)
  *
  * Two tables are generated:
  * 1. Combined matrix - angular-three core with three.js, angular, ngxtension versions
@@ -31,26 +31,28 @@ const __dirname = dirname(__filename);
 // Configuration
 // ============================================================================
 
+const releaseDist = 'dist/release/libs';
+
 const CONFIG = {
 	// Versioned config file (git tracked)
 	matrixPath: resolve(__dirname, '../compat-matrix.config.json'),
 	// Output for CDN access
-	outputPath: 'dist/libs/plugin/compat-matrix.json',
+	outputPath: `${releaseDist}/plugin/compat-matrix.json`,
 
 	// Package definitions
 	packages: [
-		{ name: 'angular-three', distPath: 'dist/libs/core/package.json', displayName: 'Core', isCore: true },
-		{ name: 'angular-three-soba', distPath: 'dist/libs/soba/package.json', displayName: 'Soba' },
-		{ name: 'angular-three-cannon', distPath: 'dist/libs/cannon/package.json', displayName: 'Cannon' },
-		{ name: 'angular-three-rapier', distPath: 'dist/libs/rapier/package.json', displayName: 'Rapier' },
-		{ name: 'angular-three-ecctrl', distPath: 'dist/libs/ecctrl/package.json', displayName: 'Ecctrl' },
+		{ name: 'angular-three', distPath: `${releaseDist}/core/package.json`, displayName: 'Core', isCore: true },
+		{ name: 'angular-three-soba', distPath: `${releaseDist}/soba/package.json`, displayName: 'Soba' },
+		{ name: 'angular-three-cannon', distPath: `${releaseDist}/cannon/package.json`, displayName: 'Cannon' },
+		{ name: 'angular-three-rapier', distPath: `${releaseDist}/rapier/package.json`, displayName: 'Rapier' },
+		{ name: 'angular-three-ecctrl', distPath: `${releaseDist}/ecctrl/package.json`, displayName: 'Ecctrl' },
 		{
 			name: 'angular-three-postprocessing',
-			distPath: 'dist/libs/postprocessing/package.json',
+			distPath: `${releaseDist}/postprocessing/package.json`,
 			displayName: 'Postprocessing',
 		},
-		{ name: 'angular-three-theatre', distPath: 'dist/libs/theatre/package.json', displayName: 'Theatre' },
-		{ name: 'angular-three-tweakpane', distPath: 'dist/libs/tweakpane/package.json', displayName: 'Tweakpane' },
+		{ name: 'angular-three-theatre', distPath: `${releaseDist}/theatre/package.json`, displayName: 'Theatre' },
+		{ name: 'angular-three-tweakpane', distPath: `${releaseDist}/tweakpane/package.json`, displayName: 'Tweakpane' },
 	],
 
 	// Peer deps shown in combined matrix (from core package)
