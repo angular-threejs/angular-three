@@ -15,12 +15,12 @@ Angular Three follows a modified semantic versioning scheme to balance stability
 
 ## Angular compatibility
 
-| Angular version                 | Angular Three                                       |
-| ------------------------------- | --------------------------------------------------- |
-| 20.x, 21.x, or 22 before 22.3.2 | Pin `4.3.0` for each Angular Three package you use. |
-| 22.3.2 and later 22.x           | Use `4.4.0` or later in the 4.4 release line.       |
+| Angular version                 | Angular Three    |
+| ------------------------------- | ---------------- |
+| 20.x, 21.x, or 22 before 22.3.2 | Stay on `4.3.0`. |
+| 22.3.2 and later 22.x           | Use `5.x`.       |
 
-For older Angular apps, use exact versions (`4.3.0`, not `^4.3.0`) so your package manager doesn’t upgrade to the newer compiler requirement.
+Keep Angular Three and its companion packages on the same major version.
 
 ## Netlify Status
 
