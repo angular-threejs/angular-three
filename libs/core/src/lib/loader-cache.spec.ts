@@ -219,6 +219,64 @@ describe.each(cacheAdapters)('$name cache identity', (adapter) => {
 	});
 });
 
+describe('loaderResource consumer state', () => {
+	afterEach(() => {
+		TestBed.resetTestingModule();
+		loaderResource.destroy();
+	});
+
+	it('keeps a shared load alive on URL changes and retries the failed replacement', async () => {
+		const requests: {
+			url: string;
+			succeed: (asset: TestAsset) => void;
+			fail: (error: Error) => void;
+		}[] = [];
+		class DeferredLoader extends THREE.Loader<TestAsset> {
+			load(url: string, succeed = (_asset: TestAsset) => {}, _progress?: unknown, fail = (_error: Error) => {}) {
+				requests.push({ url, succeed, fail });
+				return this;
+			}
+		}
+
+		const url = signal('/first.glb');
+		const onLoad = vi.fn();
+		const [selected, shared] = TestBed.runInInjectionContext(() => [
+			loaderResource(() => DeferredLoader, url, { onLoad }),
+			loaderResource(
+				() => DeferredLoader,
+				() => '/first.glb',
+			),
+		]);
+		TestBed.tick();
+		expect(requests.map(({ url }) => url)).toEqual(['/first.glb']);
+
+		url.set('/second.glb');
+		TestBed.tick();
+		expect(selected.isLoading()).toBe(true);
+		expect(requests.map(({ url }) => url)).toEqual(['/first.glb', '/second.glb']);
+
+		const first = { url: '/first.glb', variant: 'first' };
+		requests[0].succeed(first);
+		await vi.waitFor(() => expect(shared.value()).toBe(first));
+		expect(selected.hasValue()).toBe(false);
+		expect(onLoad).not.toHaveBeenCalled();
+
+		requests[1].fail(new Error('expected failure'));
+		await vi.waitFor(() => expect(selected.error()?.message).toContain('expected failure'));
+		expect(selected.hasValue()).toBe(false);
+		expect(selected.reload()).toBe(true);
+		TestBed.tick();
+		expect(requests.map(({ url }) => url)).toEqual(['/first.glb', '/second.glb', '/second.glb']);
+
+		const second = { url: '/second.glb', variant: 'retried' };
+		requests[2].succeed(second);
+		await vi.waitFor(() => expect(selected.value()).toBe(second));
+		expect(selected.error()).toBeUndefined();
+		expect(shared.value()).toBe(first);
+		expect(onLoad).toHaveBeenCalledExactlyOnceWith(second);
+	});
+});
+
 describe('injectLoader consumer callbacks', () => {
 	beforeEach(() => injectLoader.destroy());
 	afterEach(() => {
