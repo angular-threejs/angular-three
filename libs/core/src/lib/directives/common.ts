@@ -81,6 +81,16 @@ export abstract class NgtCommonDirective<TValue> {
 		return null;
 	}
 
+	/** @internal Retire a primitive-only mount without destroying other template roots. */
+	destroySingleRootView(root: unknown) {
+		const view = this.view;
+		if (!view || view.destroyed) return;
+		const roots = view.rootNodes;
+		if (roots.length !== 1 || roots[0] !== root) return;
+		this.view = undefined;
+		view.destroy();
+	}
+
 	protected beforeCreateView() {
 		/* noop */
 	}

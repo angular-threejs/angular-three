@@ -128,7 +128,7 @@ export function fbo(params: () => NgtsFBOParams = () => ({}), { injector }: { in
 }
 
 /**
- * @deprecated Use `fbo` instead. Will be removed in v5.0.0.
+ * @deprecated Use `fbo` instead. Will be removed in v6.0.0.
  * @since v4.0.0
  * @see fbo
  */

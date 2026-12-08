@@ -1,3 +1,14 @@
+## 5.1.0 (2026-12-07)
+
+### 🩹 Fixes
+
+- widen peer compatibility for angular three ([e787569a](https://github.com/angular-threejs/angular-three/commit/e787569a))
+- **core:** preserve projected content until its view closes ([#100](https://github.com/angular-threejs/angular-three/pull/100), [#95](https://github.com/angular-threejs/angular-three/issues/95))
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+
 # 5.0.0 (2026-12-07)
 
 ### 🚀 Features

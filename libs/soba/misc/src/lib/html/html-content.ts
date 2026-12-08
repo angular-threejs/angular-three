@@ -496,7 +496,7 @@ export class NgtsHTMLContent extends NgtHTML {
 										} else if (is.three<THREE.Vector3>(scale, 'isVector3')) {
 											occlusionMesh.scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z);
 										} else {
-											occlusionMesh.scale.set(1 / scale[0], 1 / scale[1], 1 / scale[2]);
+											occlusionMesh.scale.set(1 / scale[0], 1 / scale[1], 1 / (scale[2] ?? 1));
 										}
 									}
 								} else {

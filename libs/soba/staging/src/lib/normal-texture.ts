@@ -44,7 +44,7 @@ interface NgtsNormalTextureSettings {
  * Injects a normal texture from the normals library.
  * Normal textures add surface detail without additional geometry.
  *
- * @deprecated Use `normalTextureResource` instead. Will be removed in v5.0.0.
+ * @deprecated Use `normalTextureResource` instead. Will be removed in v6.0.0.
  * @since v4.0.0
  *
  * @param id - Signal of normal texture ID (number index or string hash)

@@ -4,7 +4,13 @@
 	"description": "Compatibility matrix for angular-three ecosystem packages",
 	"combined": [
 		{
-			"angularThree": ">=5.0.0 <6.0.0",
+			"angularThree": ">=5.0.1 <6.0.0",
+			"three": ">=0.157.0 <0.188.0",
+			"angular": ">=22.3.2 <23.0.0",
+			"ngxtension": ">=3.0.0"
+		},
+		{
+			"angularThree": "5.0.0",
 			"three": ">=0.157.0 <0.183.0",
 			"angular": ">=22.3.2 <23.0.0",
 			"ngxtension": ">=3.0.0"
@@ -38,7 +44,23 @@
 			"displayName": "Soba",
 			"entries": [
 				{
-					"version": ">=4.0.0",
+					"version": ">=5.0.1 <6.0.0",
+					"peerDependencies": {
+						"@monogrid/gainmap-js": ">=3.0.0 <4.0.0",
+						"@pmndrs/vanilla": ">=1.24.0 <2.0.0",
+						"camera-controls": ">=2.8.0 <3.0.0",
+						"hls.js": ">=1.5.0",
+						"maath": ">=0.10.0 <0.11.0",
+						"meshline": ">=3.1.0 <4.0.0",
+						"stats-gl": ">=2.0.0",
+						"three-custom-shader-material": ">=5.5.0 <6.5.0",
+						"three-mesh-bvh": ">=0.5.0 <0.11.0",
+						"three-stdlib": ">=2.0.0 <3.0.0",
+						"troika-three-text": ">=0.47.0 <0.55.0"
+					}
+				},
+				{
+					"version": ">=4.0.0 <5.0.1",
 					"peerDependencies": {
 						"@monogrid/gainmap-js": ">=3.0.0 <4.0.0",
 						"@pmndrs/vanilla": ">=1.24.0 <2.0.0",
@@ -72,7 +94,14 @@
 			"displayName": "Rapier",
 			"entries": [
 				{
-					"version": ">=4.0.0",
+					"version": ">=5.0.1 <6.0.0",
+					"peerDependencies": {
+						"@dimforge/rapier3d-compat": ">=0.14.0 <0.22.0",
+						"three-stdlib": ">=2.0.0 <3.0.0"
+					}
+				},
+				{
+					"version": ">=4.0.0 <5.0.1",
 					"peerDependencies": {
 						"@dimforge/rapier3d-compat": ">=0.14.0 <0.20.0",
 						"three-stdlib": ">=2.0.0 <3.0.0"
@@ -84,7 +113,16 @@
 			"displayName": "Ecctrl",
 			"entries": [
 				{
-					"version": ">=5.0.0 <6.0.0",
+					"version": ">=5.0.1 <6.0.0",
+					"peerDependencies": {
+						"@dimforge/rapier3d-compat": ">=0.14.0 <0.22.0",
+						"angular-three": ">=5.0.0 <6.0.0",
+						"angular-three-rapier": ">=5.0.0 <6.0.0",
+						"angular-three-soba": ">=5.0.0 <6.0.0"
+					}
+				},
+				{
+					"version": "5.0.0",
 					"peerDependencies": {
 						"@dimforge/rapier3d-compat": ">=0.14.0 <0.20.0",
 						"angular-three": ">=5.0.0 <6.0.0",

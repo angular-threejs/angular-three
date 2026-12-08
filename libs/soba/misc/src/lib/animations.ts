@@ -182,7 +182,7 @@ export function animations<TAnimation extends NgtsAnimationClip>(
 }
 
 /**
- * @deprecated Use `animations` instead. Will be removed in v5.0.0.
+ * @deprecated Use `animations` instead. Will be removed in v6.0.0.
  * @since v4.0.0
  * @see animations
  */

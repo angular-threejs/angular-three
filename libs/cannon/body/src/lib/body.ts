@@ -318,55 +318,55 @@ export const trimesh = createBody('Trimesh');
 export const compound = createBody('Compound');
 
 /**
- * @deprecated Use `box` instead. Will be removed in v5.0.0
+ * @deprecated Use `box` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectBox = box;
 
 /**
- * @deprecated Use `convexPolyhedron` instead. Will be removed in v5.0.0
+ * @deprecated Use `convexPolyhedron` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectConvexPolyhedron = convexPolyhedron;
 
 /**
- * @deprecated Use `cylinder` instead. Will be removed in v5.0.0
+ * @deprecated Use `cylinder` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectCylinder = cylinder;
 
 /**
- * @deprecated Use `heightfield` instead. Will be removed in v5.0.0
+ * @deprecated Use `heightfield` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectHeightfield = heightfield;
 
 /**
- * @deprecated Use `particle` instead. Will be removed in v5.0.0
+ * @deprecated Use `particle` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectParticle = particle;
 
 /**
- * @deprecated Use `plane` instead. Will be removed in v5.0.0
+ * @deprecated Use `plane` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectPlane = plane;
 
 /**
- * @deprecated Use `sphere` instead. Will be removed in v5.0.0
+ * @deprecated Use `sphere` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectSphere = sphere;
 
 /**
- * @deprecated Use `trimesh` instead. Will be removed in v5.0.0
+ * @deprecated Use `trimesh` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectTrimesh = trimesh;
 
 /**
- * @deprecated Use `compound` instead. Will be removed in v5.0.0
+ * @deprecated Use `compound` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectCompound = compound;

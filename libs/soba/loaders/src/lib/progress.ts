@@ -105,7 +105,7 @@ export function progress(injector?: Injector) {
 /**
  * Alias for the `progress` function.
  *
- * @deprecated Use `progress` instead. Will be removed in v5.0.0
+ * @deprecated Use `progress` instead. Will be removed in v6.0.0
  * @since v4.0.0
  *
  * @see {@link progress}

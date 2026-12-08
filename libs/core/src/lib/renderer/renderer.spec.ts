@@ -19,8 +19,19 @@ import {
 	ViewEncapsulation,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideNgtRenderer } from 'angular-three/dom';
 import { NgtTestBed } from 'angular-three/testing';
-import { BoxGeometry, Color, Group, Layers, Mesh, MeshStandardMaterial, Raycaster } from 'three';
+import {
+	BoxGeometry,
+	Color,
+	DirectionalLight,
+	Float32BufferAttribute,
+	Group,
+	Layers,
+	Mesh,
+	MeshStandardMaterial,
+	Raycaster,
+} from 'three';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { NgtArgs } from '../directives/args';
 import { NgtHTML, provideHTMLDomElement } from '../html';
@@ -207,6 +218,29 @@ describe('NgtRenderer2 integration', () => {
 		removeThreeChild(child, parent, false);
 		expect(secondAttach).toHaveBeenCalledOnce();
 		expect(cleanup).toHaveBeenCalledOnce();
+	});
+
+	it('removes a buffer attribute key on detach when the geometry did not have that attribute', () => {
+		const geometry = prepare(new BoxGeometry(), 'ngt-box-geometry');
+		const attribute = prepare(new Float32BufferAttribute([1, 0, 0], 3), 'ngt-float32-buffer-attribute');
+		getInstanceState(attribute)!.attach = ['attributes', 'color'];
+
+		attachThreeNodes(geometry, attribute);
+		expect(geometry.getAttribute('color')).toBe(attribute);
+		removeThreeChild(attribute, geometry);
+		expect(Object.hasOwn(geometry.attributes, 'color')).toBe(false);
+	});
+
+	it('restores the original geometry buffer attribute when a replacement detaches', () => {
+		const geometry = prepare(new BoxGeometry(), 'ngt-box-geometry');
+		const original = geometry.getAttribute('position');
+		const attribute = prepare(new Float32BufferAttribute([1, 0, 0], 3), 'ngt-float32-buffer-attribute');
+		getInstanceState(attribute)!.attach = ['attributes', 'position'];
+
+		attachThreeNodes(geometry, attribute);
+		expect(geometry.getAttribute('position')).toBe(attribute);
+		removeThreeChild(attribute, geometry);
+		expect(geometry.getAttribute('position')).toBe(original);
 	});
 
 	it('disposes an owned Three instance exactly once when its Angular view is destroyed', async () => {
@@ -875,6 +909,365 @@ describe('NgtRenderer2 integration', () => {
 		const { scene } = NgtTestBed.create(SceneGraph);
 		const wrapper = scene.getObjectByName('wrapper');
 		expect(wrapper.children.map((child) => child.name)).toEqual(['before', 'projected', 'after']);
+	});
+
+	it('preserves projected DOM children when a receiving @if is toggled', () => {
+		@Component({
+			selector: 'test-conditional-slot',
+			template: `
+				@if (open()) {
+					<ng-content />
+				}
+			`,
+		})
+		class Slot {
+			open = signal(true);
+		}
+
+		@Component({
+			template: `
+				<test-conditional-slot>
+					<span data-glyph>
+						<strong>{{ glyph() }}</strong>
+					</span>
+				</test-conditional-slot>
+			`,
+			imports: [Slot],
+		})
+		class Host {
+			glyph = signal('G');
+			slot = viewChild.required(Slot);
+		}
+
+		const fixture = TestBed.configureTestingModule({ providers: [provideNgtRenderer()] }).createComponent(Host);
+		fixture.detectChanges();
+		const root: HTMLElement = fixture.nativeElement;
+		const span = root.querySelector('span[data-glyph]')!;
+		const strong = span.querySelector('strong')!;
+		const text = strong.firstChild;
+		expect(span.textContent).toBe('G');
+
+		for (const value of ['H', 'I']) {
+			fixture.componentInstance.slot().open.set(false);
+			fixture.detectChanges();
+			expect(root.querySelector('span[data-glyph]')).toBeNull();
+			fixture.componentInstance.glyph.set(value);
+			fixture.componentInstance.slot().open.set(true);
+			fixture.detectChanges();
+			expect(root.querySelector('span[data-glyph]')).toBe(span);
+			expect(span.querySelector('strong')).toBe(strong);
+			expect(strong.firstChild).toBe(text);
+			expect(span.textContent).toBe(value);
+		}
+	});
+
+	it.each([true, false])(
+		'preserves projected Three children across @if toggles (initially open: %s)',
+		async (initiallyOpen) => {
+			@Component({
+				selector: 'test-conditional-three-slot',
+				template: `
+					<ngt-group name="slot">
+						@if (open()) {
+							<ng-content />
+						}
+					</ngt-group>
+				`,
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+			})
+			class Slot {
+				open = signal(initiallyOpen);
+			}
+
+			@Component({
+				template: `
+					<test-conditional-three-slot>
+						<ngt-disposable-group name="projected"><ngt-group name="nested" /></ngt-disposable-group>
+					</test-conditional-three-slot>
+				`,
+				imports: [Slot],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+			})
+			class SceneGraph {
+				slot = viewChild.required(Slot);
+			}
+
+			const { fixture, scene, sceneGraphComponentRef } = NgtTestBed.create(SceneGraph);
+			const slot = sceneGraphComponentRef.instance.slot();
+			if (!initiallyOpen) {
+				expect(scene.getObjectByName('projected')).toBeUndefined();
+				slot.open.set(true);
+				fixture.detectChanges();
+			}
+			const projected = scene.getObjectByName('projected') as DisposableGroup;
+			const nested = projected.children[0];
+			slot.open.set(false);
+			fixture.detectChanges();
+			await Promise.resolve();
+			expect(scene.getObjectByName('projected')).toBeUndefined();
+			expect(projected.disposeSpy).not.toHaveBeenCalled();
+
+			slot.open.set(true);
+			fixture.detectChanges();
+			expect(scene.getObjectByName('projected')).toBe(projected);
+			expect(projected.children).toEqual([nested]);
+			expect(projected.disposeSpy).not.toHaveBeenCalled();
+
+			if (!initiallyOpen) {
+				slot.open.set(false);
+				fixture.detectChanges();
+			}
+			fixture.destroy();
+			await Promise.resolve();
+			expect(projected.disposeSpy).toHaveBeenCalledOnce();
+		},
+	);
+
+	it('disposes each projected group when its declaring @if is destroyed', async () => {
+		@Component({
+			selector: 'test-declaring-block-slot',
+			template: `
+				<ngt-group><ng-content /></ngt-group>
+			`,
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+		})
+		class Slot {}
+
+		@Component({
+			template: `
+				@if (show()) {
+					<test-declaring-block-slot>
+						<ngt-disposable-group name="projected" />
+					</test-declaring-block-slot>
+				}
+			`,
+			imports: [Slot],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+		})
+		class SceneGraph {
+			show = signal(true);
+		}
+
+		const { fixture, scene, sceneGraphComponentRef } = NgtTestBed.create(SceneGraph);
+		const show = sceneGraphComponentRef.instance.show;
+		const disposed: DisposableGroup[] = [];
+		for (let i = 0; i < 2; i++) {
+			const projected = scene.getObjectByName('projected') as DisposableGroup;
+			expect(projected).toBeInstanceOf(DisposableGroup);
+			expect(disposed).not.toContain(projected);
+			disposed.push(projected);
+			show.set(false);
+			fixture.detectChanges();
+			await Promise.resolve();
+			expect(scene.getObjectByName('projected')).toBeUndefined();
+			expect(projected.disposeSpy).toHaveBeenCalledOnce();
+			if (i === 0) {
+				show.set(true);
+				fixture.detectChanges();
+			}
+		}
+
+		fixture.destroy();
+		await Promise.resolve();
+		for (const projected of disposed) expect(projected.disposeSpy).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		{ scenario: 'direct projection', wrapped: false, initiallyOpen: true },
+		{ scenario: 'a projected platform wrapper', wrapped: true, initiallyOpen: true },
+		{ scenario: 'a slot that starts closed', wrapped: false, initiallyOpen: false },
+		{ scenario: 'a wrapped slot that starts closed', wrapped: true, initiallyOpen: false },
+		{ scenario: 'a multi-root args view', wrapped: true, initiallyOpen: true, sharesView: true },
+	])('limits primitive handoff cleanup for $scenario', async ({ wrapped, initiallyOpen, sharesView }) => {
+		const external = new DisposableGroup();
+		@Component({
+			selector: 'test-first-mount-slot',
+			template: `
+				<ngt-group name="first-target">
+					@if (open()) {
+						<ng-content />
+					}
+				</ngt-group>
+			`,
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+		})
+		class Slot {
+			open = signal(initiallyOpen);
+		}
+
+		@Component({
+			selector: 'test-first-mount',
+			template: `
+				<test-first-mount-slot>
+					${wrapped ? '<div>' : ''}
+					${sharesView
+						? `<ng-template [args]="[object]">
+								<ngt-primitive />
+								<ngt-disposable-group name="independent" />
+							</ng-template>`
+						: `<ngt-primitive *args="[object]">
+								<ngt-disposable-group name="first-child" />
+							</ngt-primitive>`}
+					${wrapped ? '</div>' : ''}
+				</test-first-mount-slot>
+			`,
+			imports: [Slot, NgtArgs],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+		})
+		class FirstMount {
+			object = external;
+			slot = viewChild.required(Slot);
+		}
+
+		@Component({
+			selector: 'test-second-mount',
+			template: `
+				<ngt-group name="second-target">
+					<ngt-primitive *args="[object]">
+						<ngt-disposable-group name="second-child" />
+					</ngt-primitive>
+				</ngt-group>
+			`,
+			imports: [NgtArgs],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+		})
+		class SecondMount {
+			object = external;
+		}
+
+		@Component({
+			template: `
+				@if (first()) {
+					<test-first-mount />
+				}
+				@if (second()) {
+					<test-second-mount />
+				}
+			`,
+			imports: [FirstMount, SecondMount],
+		})
+		class SceneGraph {
+			first = signal(true);
+			second = signal(false);
+			firstMount = viewChild.required(FirstMount);
+		}
+
+		const { fixture, scene, sceneGraphComponentRef } = NgtTestBed.create(SceneGraph);
+		const graph = sceneGraphComponentRef.instance;
+		const slot = graph.firstMount().slot();
+		const independent = scene.getObjectByName('independent') as DisposableGroup | undefined;
+		const firstChild = external.getObjectByName('first-child') as DisposableGroup | undefined;
+		if (sharesView) expect(independent?.parent?.name).toBe('first-target');
+		else expect(firstChild?.parent).toBe(external);
+		if (initiallyOpen) {
+			expect(external.parent).toBe(scene.getObjectByName('first-target'));
+			slot.open.set(false);
+			fixture.detectChanges();
+		}
+		expect(external.parent).toBeNull();
+		expect(getInstanceState(external)?.hierarchyStore.snapshot.parent).toBeNull();
+
+		graph.second.set(true);
+		fixture.detectChanges();
+		const secondChild = scene.getObjectByName('second-child') as DisposableGroup;
+		const secondTarget = scene.getObjectByName('second-target');
+		await Promise.resolve();
+		expect(external.parent).toBe(secondTarget);
+		expect(external.children).toEqual([secondChild]);
+		if (sharesView) expect(independent!.disposeSpy).not.toHaveBeenCalled();
+		else expect(firstChild!.disposeSpy).toHaveBeenCalledOnce();
+
+		slot.open.set(true);
+		fixture.detectChanges();
+		expect(external.parent).toBe(secondTarget);
+		if (sharesView) expect(scene.getObjectByName('independent')).toBe(independent);
+		graph.first.set(false);
+		fixture.detectChanges();
+		await Promise.resolve();
+		if (sharesView) expect(independent!.disposeSpy).toHaveBeenCalledOnce();
+		else expect(external.parent).toBe(secondTarget);
+		expect(secondChild.parent).toBe(external);
+		expect(secondChild.disposeSpy).not.toHaveBeenCalled();
+		expect(getInstanceState(external)?.setParent).toBeTypeOf('function');
+
+		fixture.destroy();
+		await Promise.resolve();
+		if (firstChild) expect(firstChild.disposeSpy).toHaveBeenCalledOnce();
+		expect(secondChild.disposeSpy).toHaveBeenCalledOnce();
+		expect(external.disposeSpy).not.toHaveBeenCalled();
+	});
+
+	it('disposes dynamic Three component hosts when NgComponentOutlet removes them', async () => {
+		@Component({
+			selector: 'ngt-disposable-group',
+			host: { name: 'dynamic-host' },
+			template: `
+				<ngt-disposable-group name="dynamic-child" />
+			`,
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+		})
+		class Dynamic {}
+
+		@Component({
+			template: `
+				<ngt-group>
+					<ng-container *ngComponentOutlet="component()" />
+				</ngt-group>
+			`,
+			imports: [NgComponentOutlet],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+		})
+		class SceneGraph {
+			component = signal<Type<unknown> | null>(Dynamic);
+		}
+
+		const { fixture, scene, sceneGraphComponentRef } = NgtTestBed.create(SceneGraph);
+		const component = sceneGraphComponentRef.instance.component;
+		for (let i = 0; i < 2; i++) {
+			const host = scene.getObjectByName('dynamic-host') as DisposableGroup;
+			const child = scene.getObjectByName('dynamic-child') as DisposableGroup;
+			expect(child.parent).toBe(host);
+			component.set(null);
+			fixture.detectChanges();
+			await Promise.resolve();
+			expect(scene.getObjectByName('dynamic-host')).toBeUndefined();
+			expect(host.disposeSpy).toHaveBeenCalledOnce();
+			expect(child.disposeSpy).toHaveBeenCalledOnce();
+			if (i === 0) {
+				component.set(Dynamic);
+				fixture.detectChanges();
+			}
+		}
+	});
+
+	it('keeps a live primitive target attachment when the target is added to the scene', () => {
+		@Component({
+			template: `
+				<ngt-directional-light name="sun">
+					<ngt-primitive *args="[object]" attach="target" />
+				</ngt-directional-light>
+				@if (show()) {
+					<ngt-group name="controls"><ngt-primitive *args="[object]" /></ngt-group>
+				}
+			`,
+			imports: [NgtArgs],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+		})
+		class SceneGraph {
+			object = new Group();
+			show = signal(false);
+		}
+
+		const { fixture, scene, sceneGraphComponentRef } = NgtTestBed.create(SceneGraph);
+		const graph = sceneGraphComponentRef.instance;
+		const light = scene.getObjectByName('sun') as DirectionalLight;
+		expect(light.target).toBe(graph.object);
+		expect(graph.object.parent).toBeNull();
+
+		graph.show.set(true);
+		fixture.detectChanges();
+		expect(graph.object.parent).toBe(scene.getObjectByName('controls'));
+		expect(light.target).toBe(graph.object);
 	});
 
 	it('inserts NgTemplateOutlet content at its logical anchor', () => {

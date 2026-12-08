@@ -8,7 +8,7 @@ import { fontResource, type NgtsFontInput } from './font-resource';
  * Loads JSON font files (typeface.js format) or accepts pre-loaded font data.
  * Includes static `preload` and `clear` methods for cache management.
  *
- * @deprecated Use fontResource instead. Will be removed in v5.0.0
+ * @deprecated Use fontResource instead. Will be removed in v6.0.0
  * @since v4.0.0
  *
  * @param input - Signal of the font URL or font data object

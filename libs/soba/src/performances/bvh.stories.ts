@@ -14,7 +14,7 @@ import { helper } from 'angular-three-soba/abstractions';
 import { NgtsOrbitControls } from 'angular-three-soba/controls';
 import { NgtsBVH } from 'angular-three-soba/performances';
 import * as THREE from 'three';
-import { MeshBVHHelper } from 'three-mesh-bvh';
+import { BVHHelper } from 'three-mesh-bvh';
 import { storyDecorators, storyFunction } from '../setup-canvas';
 
 @Component({
@@ -44,7 +44,7 @@ class TorusBVH {
 	protected color = signal('#ff0000');
 
 	constructor() {
-		helper(this.meshRef, () => MeshBVHHelper);
+		helper(this.meshRef, () => BVHHelper);
 	}
 }
 

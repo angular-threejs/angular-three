@@ -63,7 +63,7 @@ interface NgtcConstraintOptions {
 
 ### Deprecated Functions
 
-The following `inject*` functions are deprecated and will be removed in v5.0.0. Use the new function names instead:
+The following `inject*` functions are deprecated and will be removed in v6.0.0. Use the new function names instead:
 
 | Deprecated           | Use Instead    |
 | :------------------- | :------------- |

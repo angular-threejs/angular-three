@@ -8,7 +8,7 @@ import {
 	output,
 	viewChild,
 } from '@angular/core';
-import { beforeRender, extend, getInstanceState, injectStore, is, NgtAnyRecord, omit, pick } from 'angular-three';
+import { beforeRender, extend, getInstanceState, injectStore, NgtAnyRecord, omit, pick } from 'angular-three';
 import { calculateScaleFactor } from 'angular-three-soba/misc';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import * as THREE from 'three';
@@ -477,7 +477,7 @@ export class NgtsPivotControls {
 				this.cameraScale.setScalar(sf);
 			}
 
-			if (is.three<THREE.Matrix4>(matrix, 'isMatrix4')) {
+			if (matrix && 'isMatrix4' in matrix && matrix.isMatrix4 === true) {
 				group.matrix = matrix;
 			}
 

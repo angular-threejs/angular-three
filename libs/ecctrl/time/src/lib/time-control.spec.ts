@@ -47,14 +47,16 @@ describe(NgteTimeControl.name, () => {
 
 	it('refuses to double-step an automatically advancing physics world', () => {
 		const physics = { paused: signal(false), step: vi.fn() };
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 		const { sceneGraphComponentRef } = NgtTestBed.create(TimeHarness, {
 			providers: [{ provide: NgtrPhysics, useValue: physics }],
 		});
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
 		expect(sceneGraphComponentRef.instance.control().stepOnce()).toBe(false);
 		expect(physics.step).not.toHaveBeenCalled();
-		expect(warn).toHaveBeenCalledOnce();
+		expect(warn).toHaveBeenCalledExactlyOnceWith(
+			'[NGTE Ecctrl] NgteTimeControl requires its parent NgtrPhysics to be paused.',
+		);
 		warn.mockRestore();
 	});
 });

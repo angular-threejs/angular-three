@@ -17,6 +17,7 @@ import { NgtCommonDirective } from '../directives/common';
 import { NgtParent } from '../directives/parent';
 import { flushAncestorNotifications, getInstanceState, prepare } from '../instance';
 import {
+	NgtAnyRecord,
 	NgtAttachable,
 	NgtConstructorRepresentation,
 	NgtEventHandlers,
@@ -39,11 +40,21 @@ import {
 	markRendererViewHost,
 	NgtRendererClassId,
 	NgtRendererNode,
+	NgtRendererNodeType,
 	releaseRendererOwner,
 	removeRendererChildNode,
 	setRendererAnchor,
 } from './state';
 import { attachThreeNodes, internalDestroyNode, kebabToPascal, removeThreeChild } from './utils';
+import {
+	deferRendererHostTracking,
+	isRendererViewNode,
+	trackPendingRendererHost,
+	trackRendererViewNode,
+	untrackRendererViewNode,
+} from './view-lifetime';
+
+const primitiveArgsByMount = new WeakMap<NgtRendererNode<'three'>['__ngt_renderer__'], NgtArgs>();
 
 /**
  * Configuration options for the Angular Three renderer factory.
@@ -99,7 +110,10 @@ export class NgtRendererFactory2 implements RendererFactory2 {
 	private catalogue = injectCatalogue();
 	private document = inject(DOCUMENT);
 	private options = inject(NGT_RENDERER_OPTIONS, { optional: true }) || {};
-	private rendererByDelegate = new WeakMap<Renderer2, NgtRenderer2>();
+	private rendererByDelegate = new WeakMap<
+		Renderer2,
+		{ template: NgtRenderer2; rootHost?: NgtRenderer2; shared: NgtRendererSharedState }
+	>();
 	/**
 	 * NOTE: We use `useFactory` to instantiate `NgtRendererFactory2`
 	 */
@@ -122,14 +136,30 @@ export class NgtRendererFactory2 implements RendererFactory2 {
 				}
 			}
 			markRendererViewHost(hostRendererNode);
+			trackPendingRendererHost(hostRendererNode);
 		}
 
-		let renderer = this.rendererByDelegate.get(delegateRenderer);
-		if (!renderer) {
-			renderer = new NgtRenderer2(delegateRenderer, this.catalogue, this.document, this.options);
-			this.rendererByDelegate.set(delegateRenderer, renderer);
+		let renderers = this.rendererByDelegate.get(delegateRenderer);
+		if (!renderers) {
+			const shared = new NgtRendererSharedState();
+			renderers = {
+				template: new NgtRenderer2(delegateRenderer, this.catalogue, this.document, this.options, shared),
+				shared,
+			};
+			this.rendererByDelegate.set(delegateRenderer, renderers);
 		}
-		return renderer;
+		if (hostElement) return renderers.template;
+
+		// Angular creates a dynamic host before entering its own view, then calls
+		// createRenderer again with that host. Track it only in the second call.
+		return (renderers.rootHost ??= new NgtRenderer2(
+			delegateRenderer,
+			this.catalogue,
+			this.document,
+			this.options,
+			renderers.shared,
+			true,
+		));
 	}
 
 	begin() {
@@ -146,6 +176,19 @@ export class NgtRendererFactory2 implements RendererFactory2 {
 	}
 }
 
+class NgtRendererSharedState {
+	readonly directiveInjectors: Injector[] = [];
+	readonly parameterKeys = new WeakMap<NgtRendererNode<'three'>, Set<string>>();
+	readonly attachedListeners = new WeakMap<
+		NgtRendererNode<'three'>,
+		{ listeners: Map<symbol, (event: any) => void>; dispatch: (event: any) => void }
+	>();
+	readonly updatedListeners = new WeakMap<
+		NgtRendererNode<'three'>,
+		{ listeners: Map<symbol, (event: any) => void>; dispatch: (event: any) => void }
+	>();
+}
+
 /**
  * Custom Angular renderer for Three.js elements.
  *
@@ -159,16 +202,6 @@ export class NgtRendererFactory2 implements RendererFactory2 {
  * @internal
  */
 export class NgtRenderer2 implements Renderer2 {
-	private directiveInjectors: Injector[] = [];
-	private parameterKeys = new WeakMap<NgtRendererNode<'three'>, Set<string>>();
-	private attachedListeners = new WeakMap<
-		NgtRendererNode<'three'>,
-		{ listeners: Map<symbol, (event: any) => void>; dispatch: (event: any) => void }
-	>();
-	private updatedListeners = new WeakMap<
-		NgtRendererNode<'three'>,
-		{ listeners: Map<symbol, (event: any) => void>; dispatch: (event: any) => void }
-	>();
 	readonly data: { [key: string]: any };
 
 	constructor(
@@ -176,6 +209,8 @@ export class NgtRenderer2 implements Renderer2 {
 		private catalogue: Record<string, NgtConstructorRepresentation>,
 		private document: Document,
 		private options: NgtRendererFactory2Options,
+		private shared = new NgtRendererSharedState(),
+		private creatingRootHost = false,
 	) {
 		this.data = { ...this.delegateRenderer.data, __ngt_renderer__: true };
 		if (!this.options.verbose) {
@@ -187,33 +222,61 @@ export class NgtRenderer2 implements Renderer2 {
 		this.delegateRenderer.destroy();
 	}
 
+	private createViewNode<TType extends NgtRendererNodeType, TNode extends NgtAnyRecord>(type: TType, value: TNode) {
+		const node = createRendererNode(type, value, this.document);
+		if (this.creatingRootHost) deferRendererHostTracking(node, this.finalizeNode);
+		else trackRendererViewNode(node, this.finalizeNode);
+		return node;
+	}
+
 	createElement(name: string, namespace?: string | null) {
 		const platformElement = this.delegateRenderer.createElement(name, namespace);
 
 		if (name === 'ngt-portal') {
-			return createRendererNode('portal', platformElement, this.document);
+			return this.createViewNode('portal', platformElement);
 		}
 
 		if (name === 'ngt-value') {
-			return createRendererNode('three', prepare(platformElement, 'ngt-value'), this.document);
+			return this.createViewNode('three', prepare(platformElement, 'ngt-value'));
 		}
 
-		const [injectedArgs, injectedParent] = [
-			this.getNgtDirective(NgtArgs)?.value || [],
-			this.getNgtDirective(NgtParent)?.value,
-		];
+		const argsDirective = this.getNgtDirective(NgtArgs);
+		const injectedArgs = argsDirective?.value || [];
+		const injectedParent = this.getNgtDirective(NgtParent)?.value;
 
 		if (name === 'ngt-primitive') {
 			if (!injectedArgs[0]) throw new Error(`[NGT] ngt-primitive without args is invalid`);
 			const object = injectedArgs[0];
 
+			if (isRendererNodeType(object, 'three')) {
+				const state = object.__ngt_renderer__;
+				const previousArgs = primitiveArgsByMount.get(state);
+				// A hidden projection can be detached indirectly or never inserted.
+				// Retire its old view only when neither Three nor NGT has a parent:
+				// a live property attachment (e.g. a light's target) has only an NGT parent.
+				if (
+					previousArgs &&
+					previousArgs !== argsDirective &&
+					is.three<THREE.Object3D>(object, 'isObject3D') &&
+					!object.parent &&
+					!getInstanceState(object)?.hierarchyStore.snapshot.parent
+				) {
+					previousArgs.destroySingleRootView(object);
+				}
+				primitiveArgsByMount.delete(state);
+				const parent = state[NgtRendererClassId.parent];
+				if (parent) removeRendererChildNode(parent, object);
+				releaseRendererOwner(object);
+				untrackRendererViewNode(state);
+			}
 			if (getInstanceState(object)) {
 				delete object['__ngt__'];
 			}
 
 			prepare(object, 'ngt-primitive');
 
-			const primitiveRendererNode = createRendererNode('three', object, this.document);
+			const primitiveRendererNode = this.createViewNode('three', object);
+			if (argsDirective) primitiveArgsByMount.set(primitiveRendererNode.__ngt_renderer__, argsDirective);
 			if (injectedParent) {
 				primitiveRendererNode.__ngt_renderer__[NgtRendererClassId.parentOverride] =
 					injectedParent as unknown as NgtRendererNode<'three'>;
@@ -223,7 +286,7 @@ export class NgtRenderer2 implements Renderer2 {
 		}
 
 		if (!name.startsWith('ngt-')) {
-			return createRendererNode('platform', platformElement, this.document);
+			return this.createViewNode('platform', platformElement);
 		}
 
 		const threeName = kebabToPascal(name.startsWith('ngt-') ? name.slice(4) : name);
@@ -239,7 +302,7 @@ export class NgtRenderer2 implements Renderer2 {
 
 		if (threeTarget) {
 			const threeInstance = prepare(new threeTarget(...injectedArgs), name);
-			const rendererNode = createRendererNode('three', threeInstance, this.document);
+			const rendererNode = this.createViewNode('three', threeInstance);
 			// assert type here because it is just created so we don't have to null check it
 			const instanceState = getInstanceState(threeInstance) as NgtInstanceState;
 
@@ -258,31 +321,45 @@ export class NgtRenderer2 implements Renderer2 {
 			return rendererNode;
 		}
 
-		return createRendererNode('platform', platformElement, this.document);
+		return this.createViewNode('platform', platformElement);
 	}
 
 	createComment(value: string) {
-		const commentNode = this.delegateRenderer.createComment(value);
-		const commentRendererNode = createRendererNode('comment', commentNode, this.document);
-		return commentRendererNode;
+		return this.createViewNode('comment', this.delegateRenderer.createComment(value));
 	}
 
 	createText(value: string) {
-		const textNode = this.delegateRenderer.createText(value);
-		return createRendererNode('text', textNode, this.document);
+		return this.createViewNode('text', this.delegateRenderer.createText(value));
 	}
 
 	destroyNode(node: NgtRendererNode) {
+		if (isRendererNode(node) && isRendererViewNode(node.__ngt_renderer__)) return;
+		this.finalizeNode(node);
+	}
+
+	private finalizeNode = (node: NgtRendererNode) => {
 		const shouldDelegate = !isRendererNode(node) || node.__ngt_renderer__[NgtRendererClassId.type] !== 'three';
 		if (isRendererNode(node)) {
+			if (isRendererNodeType(node, 'three')) primitiveArgsByMount.delete(node.__ngt_renderer__);
 			this.destroyOwnedNodes(node);
 			// Unlink from the owner's set but retain the owner marker until recursive
 			// destruction has used it to protect foreign/projected descendants.
 			releaseRendererOwner(node, false);
 		}
-		internalDestroyNode(node, this.removeChild.bind(this));
+		internalDestroyNode(node, this.removeDestroyedChild);
 		if (shouldDelegate) this.delegateRenderer.destroyNode?.(node);
-	}
+	};
+
+	private removeDestroyedChild = (parent: NgtRendererNode, child: NgtRendererNode) => {
+		if (child['parentNode'] === parent) {
+			// Angular owns removal of native DOM, including after leave animations.
+			// Do not strip a detached or still-animating element of its descendants.
+			this.detachThreeDescendants(child);
+			removeRendererChildNode(parent, child);
+			return;
+		}
+		this.removeChild(parent, child);
+	};
 
 	appendChild(
 		parent: NgtRendererNode,
@@ -595,7 +672,7 @@ export class NgtRenderer2 implements Renderer2 {
 					parameters['raycast'] = () => null;
 				}
 
-				const previousKeys: Set<string> = this.parameterKeys.get(el) ?? new Set<string>();
+				const previousKeys: Set<string> = this.shared.parameterKeys.get(el) ?? new Set<string>();
 				const nextKeys = new Set<string>(Object.keys(parameters));
 				const removedParameters = Object.fromEntries(
 					[...previousKeys]
@@ -604,7 +681,7 @@ export class NgtRenderer2 implements Renderer2 {
 				);
 				const { attach: nextAttach, ...nextParameters } = parameters;
 				applyProps(el, { ...removedParameters, ...nextParameters });
-				this.parameterKeys.set(el, nextKeys);
+				this.shared.parameterKeys.set(el, nextKeys);
 
 				if (nextKeys.has('geometry') || (previousKeys.has('geometry') && !nextKeys.has('geometry'))) {
 					untracked(() => instanceState?.updateGeometryStamp());
@@ -897,10 +974,11 @@ export class NgtRenderer2 implements Renderer2 {
 		const ownedNodes = host.__ngt_renderer__[NgtRendererClassId.ownedNodes];
 		if (!ownedNodes) return;
 		for (const ownedNode of [...ownedNodes]) {
+			const state = ownedNode.__ngt_renderer__;
+			if (state[NgtRendererClassId.owner] !== host || isRendererViewNode(state)) continue;
 			releaseRendererOwner(ownedNode, false);
-			internalDestroyNode(ownedNode, this.removeChild.bind(this));
+			internalDestroyNode(ownedNode, this.removeDestroyedChild);
 		}
-		ownedNodes.clear();
 	}
 
 	private listenToInstanceEvent(
@@ -910,7 +988,7 @@ export class NgtRenderer2 implements Renderer2 {
 	) {
 		const instanceState = getInstanceState(target);
 		if (!instanceState) return () => {};
-		const registry = eventName === 'attached' ? this.attachedListeners : this.updatedListeners;
+		const registry = eventName === 'attached' ? this.shared.attachedListeners : this.shared.updatedListeners;
 		let bucket = registry.get(target);
 		if (!bucket) {
 			const listeners = new Map<symbol, (event: any) => void>();
@@ -977,9 +1055,9 @@ export class NgtRenderer2 implements Renderer2 {
 	private getNgtDirective<TDirective extends NgtCommonDirective<any>>(directive: Type<TDirective>) {
 		let directiveInstance: TDirective | undefined;
 
-		let i = this.directiveInjectors.length - 1;
+		let i = this.shared.directiveInjectors.length - 1;
 		while (i >= 0) {
-			const injector = this.directiveInjectors[i];
+			const injector = this.shared.directiveInjectors[i];
 			const instance = injector.get(directive, null);
 			if (instance && typeof instance === 'object' && instance.validate()) {
 				directiveInstance = instance;
@@ -992,11 +1070,11 @@ export class NgtRenderer2 implements Renderer2 {
 	}
 
 	[NGT_RENDERER_CONTEXT_FLAG] = <T>(injector: Injector, callback: () => T) => {
-		this.directiveInjectors.push(injector);
+		this.shared.directiveInjectors.push(injector);
 		try {
 			return callback();
 		} finally {
-			this.directiveInjectors.pop();
+			this.shared.directiveInjectors.pop();
 		}
 	};
 

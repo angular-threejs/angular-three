@@ -6,6 +6,10 @@ const routes: Routes = [
 		loadComponent: () => import('./basic/basic'),
 	},
 	{
+		path: 'gltf-resource',
+		loadComponent: () => import('./gltf-resource/gltf-resource'),
+	},
+	{
 		path: 'hud',
 		loadComponent: () => import('./hud/hud'),
 		data: {

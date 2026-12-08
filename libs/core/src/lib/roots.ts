@@ -118,7 +118,7 @@ function createManagedCamera(
 		}
 
 		if (!cameraOptions?.rotation && !cameraOptions?.quaternion) {
-			if (Array.isArray(lookAt)) camera.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+			if (Array.isArray(lookAt)) camera.lookAt(lookAt[0], lookAt[1], lookAt[2] ?? 0);
 			else if (typeof lookAt === 'number') camera.lookAt(lookAt, lookAt, lookAt);
 			else if (lookAt?.isVector3) camera.lookAt(lookAt);
 			else camera.lookAt(0, 0, 0);
@@ -417,6 +417,12 @@ export function canvasRootInitializer(injector?: Injector) {
 							gl.shadowMap.type = types[shadows] ?? THREE.PCFSoftShadowMap;
 						} else if (is.obj(shadows)) {
 							Object.assign(gl.shadowMap, shadows);
+						}
+
+						// r187 removes PCFSoftShadowMap and falls back to PCFShadowMap.
+						// Keep the original soft shadows on older supported Three versions.
+						if (parseInt(THREE.REVISION, 10) >= 187 && gl.shadowMap.type === THREE.PCFSoftShadowMap) {
+							gl.shadowMap.type = THREE.PCFShadowMap;
 						}
 
 						if (oldEnabled !== gl.shadowMap.enabled || oldType !== gl.shadowMap.type)

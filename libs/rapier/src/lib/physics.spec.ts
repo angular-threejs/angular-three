@@ -45,6 +45,29 @@ function createPhysicsStepHarness(timeStep: number | 'vary', paused = false) {
 }
 
 describe(NgtrPhysics.name, () => {
+	it.each([true, false])('applies minIslandSize only when Rapier exposes it (%s)', (supportsMinIslandSize) => {
+		const integrationParameters = supportsMinIslandSize ? { minIslandSize: 128 } : {};
+		const minIslandSize = vi.fn(() => 64);
+		const physics = {
+			worldSingleton: () => ({ proxy: { integrationParameters } }),
+			vGravity: () => ({ x: 0, y: -9.81, z: 0 }),
+			numSolverIterations: () => 4,
+			numInternalPgsIterations: () => 1,
+			allowedLinearError: () => 0.001,
+			minIslandSize,
+			maxCcdSubsteps: () => 1,
+			predictionDistance: () => 0.002,
+			contactNaturalFrequency: () => 30,
+			lengthUnit: () => 1,
+		};
+
+		const updateWorld = Reflect.get(NgtrPhysics.prototype, 'updateWorldEffect') as (this: typeof physics) => void;
+		updateWorld.call(physics);
+
+		if (supportsMinIslandSize) expect(integrationParameters).toHaveProperty('minIslandSize', 64);
+		else expect(integrationParameters).not.toHaveProperty('minIslandSize');
+	});
+
 	it('manual stepping advances while paused and ignores invalid deltas', () => {
 		const internalStep = vi.fn();
 		const physics = { internalStep } as unknown as NgtrPhysics;

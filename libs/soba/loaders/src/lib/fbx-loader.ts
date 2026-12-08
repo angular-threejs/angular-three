@@ -7,7 +7,7 @@ import { fbxResource } from './fbx-resource';
 /**
  * Loads FBX models using the FBXLoader from three-stdlib.
  *
- * @deprecated Use fbxResource instead. Will be removed in v5.0.0
+ * @deprecated Use fbxResource instead. Will be removed in v6.0.0
  * @since v4.0.0
  *
  * @param input - Signal of the URL(s) of the FBX file(s) to load
@@ -32,7 +32,7 @@ _injectFBX.preload = <TUrl extends string | string[] | Record<string, string>>(i
 /**
  * Type definition for the injectFBX function, including its static preload method.
  *
- * @deprecated Use fbxResource instead. Will be removed in v5.0.0
+ * @deprecated Use fbxResource instead. Will be removed in v6.0.0
  */
 export type NgtsFBXLoader = typeof _injectFBX;
 
@@ -42,7 +42,7 @@ export type NgtsFBXLoader = typeof _injectFBX;
  * Supports loading single files, arrays of files, or record objects mapping keys to URLs.
  * Includes a static `preload` method for preloading assets.
  *
- * @deprecated Use fbxResource instead. Will be removed in v5.0.0
+ * @deprecated Use fbxResource instead. Will be removed in v6.0.0
  * @since v4.0.0
  *
  * @example

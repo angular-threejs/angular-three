@@ -132,11 +132,15 @@ function getLoaderPromises<
  *   () => '/assets/model.gltf'
  * );
  *
- * // Access in template
- * @if (model.value(); as gltf) {
+ * // Guard value() so a failed load does not throw during rendering.
+ * @let gltf = model.hasValue() ? model.value() : undefined;
+ * @if (gltf) {
  *   <ngt-primitive *args="[gltf.scene]" />
  * }
  * ```
+ * In a DOM loading overlay, read `isLoading()` and `error()` for feedback and
+ * call `reload()` to retry. Use a signal for the URL to switch assets. A previous
+ * in-flight load can still finish for other consumers sharing that request.
  */
 export function loaderResource<
 	TData,

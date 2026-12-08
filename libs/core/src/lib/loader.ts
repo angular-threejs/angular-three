@@ -149,7 +149,7 @@ function load<
 }
 
 /**
- * @deprecated Use loaderResource instead. Will be removed in v5.0.0
+ * @deprecated Use loaderResource instead. Will be removed in v6.0.0
  * @since v4.0.0~
  */
 function _injectLoader<
@@ -260,7 +260,7 @@ _injectLoader.clear = (urls: string | string[]) => {
 export type NgtInjectedLoader = typeof _injectLoader;
 
 /**
- * @deprecated Use loaderResource instead. Will be removed in v5.0.0
+ * @deprecated Use loaderResource instead. Will be removed in v6.0.0
  * @since v4.0.0~
  */
 export const injectLoader: NgtInjectedLoader = _injectLoader;
