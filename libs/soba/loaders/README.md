@@ -210,7 +210,7 @@ A component that renders a loading screen while THREE.js assets are being loaded
 
 ## Legacy APIs (deprecated)
 
-> **Note**: These functions are deprecated and will be removed in v5.0.0. Use the resource-based APIs instead.
+> **Note**: These functions are deprecated and will be removed in v6.0.0. Use the resource-based APIs instead.
 
 ### `injectFont`
 

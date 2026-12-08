@@ -9,7 +9,7 @@ import {
 /**
  * Injects an environment texture resource into the current injection context.
  *
- * @deprecated Use `environmentResource` instead. Will be removed in v5.0.0.
+ * @deprecated Use `environmentResource` instead. Will be removed in v6.0.0.
  * @since v4.0.0
  *
  * @param options - Signal of environment resource options
@@ -33,7 +33,7 @@ export function injectEnvironment(
 
 /**
  * Preloads an environment texture.
- * @deprecated Use `environmentResource.preload` instead. Will be removed in v5.0.0.
+ * @deprecated Use `environmentResource.preload` instead. Will be removed in v6.0.0.
  */
 injectEnvironment.preload = (options: () => Partial<NgtsEnvironmentResourceOptions> = () => ({})) => {
 	environmentResource.preload(options());
@@ -41,7 +41,7 @@ injectEnvironment.preload = (options: () => Partial<NgtsEnvironmentResourceOptio
 
 /**
  * Clears a preloaded environment texture from cache.
- * @deprecated Use `environmentResource.clear` instead. Will be removed in v5.0.0.
+ * @deprecated Use `environmentResource.clear` instead. Will be removed in v6.0.0.
  */
 injectEnvironment.clear = (clearOptions: { files?: string | string[]; preset?: NgtsEnvironmentPresets }) => {
 	environmentResource.clear(clearOptions);

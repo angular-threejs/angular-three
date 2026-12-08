@@ -123,7 +123,7 @@ export function cubeCamera(options: () => CubeCameraOptions, { injector }: { inj
 /**
  * Creates a reactive cube camera that renders the scene into a cube render target.
  *
- * @deprecated Use `cubeCamera` instead. Will be removed in v5.0.0.
+ * @deprecated Use `cubeCamera` instead. Will be removed in v6.0.0.
  * @since v4.0.0
  */
 export const injectCubeCamera = cubeCamera;

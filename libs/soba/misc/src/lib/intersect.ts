@@ -69,7 +69,7 @@ export function intersect<TObject extends THREE.Object3D>(
 }
 
 /**
- * @deprecated Use `intersect` instead. Will be removed in v5.0.0.
+ * @deprecated Use `intersect` instead. Will be removed in v6.0.0.
  * @since v4.0.0
  * @see intersect
  */

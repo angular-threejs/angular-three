@@ -124,7 +124,7 @@ export const fixedJoint = createJoint<NgtrFixedJointParams, FixedImpulseJoint>((
 	),
 );
 /**
- * @deprecated Use `fixedJoint` instead. Will be removed in v5.0.0
+ * @deprecated Use `fixedJoint` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectFixedJoint = fixedJoint;
@@ -152,7 +152,7 @@ export const sphericalJoint = createJoint<NgtrSphericalJointParams, SphericalImp
 	rapier.JointData.spherical(vector3ToRapierVector(data.body1Anchor), vector3ToRapierVector(data.body2Anchor)),
 );
 /**
- * @deprecated Use `sphericalJoint` instead. Will be removed in v5.0.0
+ * @deprecated Use `sphericalJoint` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectSphericalJoint = sphericalJoint;
@@ -196,7 +196,7 @@ export const revoluteJoint = createJoint<NgtrRevoluteJointParams, RevoluteImpuls
 	return jointData;
 });
 /**
- * @deprecated Use `revoluteJoint` instead. Will be removed in v5.0.0
+ * @deprecated Use `revoluteJoint` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectRevoluteJoint = revoluteJoint;
@@ -240,7 +240,7 @@ export const prismaticJoint = createJoint<NgtrPrismaticJointParams, PrismaticImp
 	return jointData;
 });
 /**
- * @deprecated Use `prismaticJoint` instead. Will be removed in v5.0.0
+ * @deprecated Use `prismaticJoint` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectPrismaticJoint = prismaticJoint;
@@ -275,7 +275,7 @@ export const ropeJoint = createJoint<NgtrRopeJointParams, RopeImpulseJoint>((rap
 	),
 );
 /**
- * @deprecated Use `ropeJoint` instead. Will be removed in v5.0.0
+ * @deprecated Use `ropeJoint` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectRopeJoint = ropeJoint;
@@ -314,7 +314,7 @@ export const springJoint = createJoint<NgtrSpringJointParams, SpringImpulseJoint
 	);
 });
 /**
- * @deprecated Use `springJoint` instead. Will be removed in v5.0.0
+ * @deprecated Use `springJoint` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectSpringJoint = springJoint;

@@ -39,7 +39,7 @@ const MATCAP_ROOT = 'https://rawcdn.githack.com/emmelleppi/matcaps/9b36ccaaf0a24
  * Injects a matcap texture from the matcaps library.
  * Matcaps provide realistic lighting without actual lights in the scene.
  *
- * @deprecated Use `matcapTextureResource` instead. Will be removed in v5.0.0.
+ * @deprecated Use `matcapTextureResource` instead. Will be removed in v6.0.0.
  * @since v4.0.0
  *
  * @param id - Signal of matcap ID (number index or string hash)

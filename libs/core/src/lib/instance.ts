@@ -22,7 +22,7 @@ export function uuidv4Fallback(): string {
 }
 
 /**
- * @deprecated Use `getInstanceState` instead. Will be removed in 5.0.0
+ * @deprecated Use `getInstanceState` instead. Will be removed in v6.0.0
  * @param obj - The object to get local state from
  * @returns The instance state if the object has been prepared, undefined otherwise
  */

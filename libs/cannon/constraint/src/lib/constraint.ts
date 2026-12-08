@@ -291,31 +291,31 @@ export const lock = createConstraint('Lock');
 export const hinge = createConstraint('Hinge');
 
 /**
- * @deprecated Use `pointToPoint` instead. Will be removed in v5.0.0
+ * @deprecated Use `pointToPoint` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectPointToPoint = pointToPoint;
 
 /**
- * @deprecated Use `coneTwist` instead. Will be removed in v5.0.0
+ * @deprecated Use `coneTwist` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectConeTwist = coneTwist;
 
 /**
- * @deprecated Use `distance` instead. Will be removed in v5.0.0
+ * @deprecated Use `distance` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectDistance = distance;
 
 /**
- * @deprecated Use `lock` instead. Will be removed in v5.0.0
+ * @deprecated Use `lock` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectLock = lock;
 
 /**
- * @deprecated Use `hinge` instead. Will be removed in v5.0.0
+ * @deprecated Use `hinge` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectHinge = hinge;

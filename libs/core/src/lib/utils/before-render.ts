@@ -43,7 +43,7 @@ export function beforeRender(
 }
 
 /**
- * @deprecated Use `beforeRender` instead. Will be removed in v5.0.0
+ * @deprecated Use `beforeRender` instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 export const injectBeforeRender = beforeRender;

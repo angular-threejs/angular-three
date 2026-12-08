@@ -64,7 +64,7 @@ type InjectGLTFObjectMap<TGltf extends GLTF | GLTF[] | Record<string, GLTF>> = T
 /**
  * Loads GLTF/GLB 3D models with support for Draco compression and Meshopt optimization.
  *
- * @deprecated Use gltfResource instead. Will be removed in v5.0.0
+ * @deprecated Use gltfResource instead. Will be removed in v6.0.0
  * @since v4.0.0
  */
 function _injectGLTF<
@@ -139,7 +139,7 @@ _injectGLTF.setDecoderPath = (path: string) => {
 /**
  * Type definition for the injectGLTF function, including its static methods.
  *
- * @deprecated Use gltfResource instead. Will be removed in v5.0.0
+ * @deprecated Use gltfResource instead. Will be removed in v6.0.0
  */
 export type NgtsGLTFLoader = typeof _injectGLTF;
 
@@ -154,7 +154,7 @@ export type NgtsGLTFLoader = typeof _injectGLTF;
  * - `preload`: Preload models into cache
  * - `setDecoderPath`: Set custom Draco decoder path
  *
- * @deprecated Use gltfResource instead. Will be removed in v5.0.0
+ * @deprecated Use gltfResource instead. Will be removed in v6.0.0
  * @since v4.0.0
  *
  * @example

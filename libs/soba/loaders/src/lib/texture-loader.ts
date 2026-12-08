@@ -6,7 +6,7 @@ import * as THREE from 'three';
 /**
  * Loads texture images using THREE.TextureLoader.
  *
- * @deprecated Use textureResource instead. Will be removed in v5.0.0
+ * @deprecated Use textureResource instead. Will be removed in v6.0.0
  * @since v4.0.0
  *
  * @param input - Signal of the URL(s) of the texture(s) to load
@@ -49,7 +49,7 @@ _injectTexture.preload = <TInput extends string[] | string | Record<string, stri
 /**
  * Type definition for the injectTexture function, including its static preload method.
  *
- * @deprecated Use textureResource instead. Will be removed in v5.0.0
+ * @deprecated Use textureResource instead. Will be removed in v6.0.0
  */
 export type NgtsTextureLoader = typeof _injectTexture;
 
@@ -62,7 +62,7 @@ export type NgtsTextureLoader = typeof _injectTexture;
  *
  * Includes a static `preload` method for preloading textures.
  *
- * @deprecated Use textureResource instead. Will be removed in v5.0.0
+ * @deprecated Use textureResource instead. Will be removed in v6.0.0
  * @since v4.0.0
  *
  * @example
