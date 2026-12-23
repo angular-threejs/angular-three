@@ -2,7 +2,7 @@ import { Injector } from '@angular/core';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import * as THREE from 'three';
 import { NGT_LOOP, roots } from './loop';
-import { canvasRootInitializer, type NgtCanvasConfigurator } from './roots';
+import { canvasRootInitializer, dispose, type NgtCanvasConfigurator } from './roots';
 import { NGT_STORE, storeFactory } from './store';
 import type { NgtCanvasOptions, NgtState } from './types';
 import type { SignalState } from './utils/signal-state';
@@ -242,6 +242,30 @@ describe('canvas roots', () => {
 		second.destroy(0);
 		tick(0);
 	}));
+
+	it('destroys a root that never created a scene without logging errors', fakeAsync(() => {
+		const canvas = document.createElement('canvas');
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+		try {
+			const configurator = initRoot(canvas);
+			expect(store.snapshot.scene).toBeNull();
+			expect(roots.has(canvas)).toBe(true);
+
+			configurator.destroy(0);
+			tick();
+
+			expect(consoleError).not.toHaveBeenCalled();
+			expect(roots.has(canvas)).toBe(false);
+		} finally {
+			consoleError.mockRestore();
+		}
+	}));
+
+	it('ignores a missing object when disposing', () => {
+		expect(() => dispose(null)).not.toThrow();
+		expect(() => dispose(undefined)).not.toThrow();
+	});
 
 	it('attempts every root cleanup even when earlier cleanup operations throw', fakeAsync(() => {
 		const canvas = document.createElement('canvas');

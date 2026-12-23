@@ -261,7 +261,9 @@ export function canvasRootInitializer(injector?: Injector) {
 								attempt(() => state.gl?.dispose?.());
 								attempt(() => state.gl?.forceContextLoss?.());
 								attempt(() => state.xr?.disconnect?.());
-								attempt(() => dispose(state.scene));
+								attempt(() => {
+									if (state.scene) dispose(state.scene);
+								});
 								attempt(() => lifecycle.cameraWatcher?.destroy());
 								if (failures.length) {
 									console.error('[NGT] Errors while destroying Canvas Root', failures);
@@ -518,11 +520,13 @@ function computeInitialSize(canvas: NgtCanvasElement, defaultSize?: NgtSize): Ng
  *
  * Recursively calls dispose() on the object and all its properties that have
  * a dispose method, except for Scene objects which are handled separately.
+ * Does nothing when the object is null or undefined.
  *
  * @typeParam T - The type of the object to dispose
  * @param obj - The object to dispose
  */
-export function dispose<T extends NgtDisposable>(obj: T): void {
+export function dispose<T extends NgtDisposable>(obj: T | null | undefined): void {
+	if (!obj) return;
 	if (obj.type !== 'Scene') obj.dispose?.();
 	for (const p in obj) {
 		const prop = obj[p] as NgtDisposable | undefined;
