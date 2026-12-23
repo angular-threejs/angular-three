@@ -1,3 +1,13 @@
+## 5.1.1 (2026-12-23)
+
+### 🩹 Fixes
+
+- **core:** skip scene disposal when canvas root has no scene ([399ad534](https://github.com/angular-threejs/angular-three/commit/399ad534))
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+
 ## 5.1.0 (2026-12-07)
 
 ### 🩹 Fixes
