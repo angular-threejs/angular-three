@@ -44,6 +44,45 @@ const defaultOptions: SelectiveBloomOptions = {
 	ignoreBackground: false,
 };
 
+const lightLayerRefs = new WeakMap<THREE.Object3D, Map<number, { hadLayer: boolean; refs: number }>>();
+
+function acquireLightLayer(light: THREE.Object3D, layer: number): () => void {
+	let layerMap = lightLayerRefs.get(light);
+	if (!layerMap) {
+		layerMap = new Map();
+		lightLayerRefs.set(light, layerMap);
+	}
+
+	const existing = layerMap.get(layer);
+	if (existing) {
+		existing.refs += 1;
+	} else {
+		layerMap.set(layer, { hadLayer: light.layers.isEnabled(layer), refs: 1 });
+		light.layers.enable(layer);
+	}
+
+	let released = false;
+	return () => {
+		if (released) return;
+		released = true;
+
+		const currentMap = lightLayerRefs.get(light);
+		const current = currentMap?.get(layer);
+		if (!currentMap || !current) return;
+
+		current.refs -= 1;
+		if (current.refs <= 0) {
+			currentMap.delete(layer);
+			if (currentMap.size === 0) {
+				lightLayerRefs.delete(light);
+			}
+			if (!current.hadLayer) {
+				light.layers.disable(layer);
+			}
+		}
+	};
+}
+
 /**
  * Angular component that applies bloom only to selected objects.
  *
@@ -68,7 +107,7 @@ const defaultOptions: SelectiveBloomOptions = {
 @Component({
 	selector: 'ngtp-selective-bloom',
 	template: `
-		<ngt-primitive *args="[effect()]" [dispose]="null" />
+		<ngt-primitive *args="[effect()]" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -77,9 +116,10 @@ const defaultOptions: SelectiveBloomOptions = {
 export class NgtpSelectiveBloom {
 	/**
 	 * Light sources that should be included in the bloom calculation.
-	 * Required for proper selective bloom rendering.
+	 * Optional; lights provided here are enabled on the active selection layer.
+	 * @default []
 	 */
-	lights = input.required<THREE.Object3D[] | ElementRef<THREE.Object3D | undefined>[]>();
+	lights = input<THREE.Object3D[] | ElementRef<THREE.Object3D | undefined>[]>([]);
 
 	/**
 	 * Objects to apply bloom to.
@@ -129,7 +169,7 @@ export class NgtpSelectiveBloom {
 		return array.map((selected) => resolveRef(selected));
 	});
 	private resolvedNgtSelected = computed(() => {
-		if (!this.selectionApi || !this.selectionApi.enabled) return [];
+		if (!this.selectionApi || !this.selectionApi.enabled()) return [];
 		return this.selectionApi.selected().map((selected) => resolveRef(selected));
 	});
 
@@ -139,7 +179,7 @@ export class NgtpSelectiveBloom {
 	 */
 	effect = computed(() => {
 		const effect = new SelectiveBloomEffect(this.effectComposer.scene(), this.effectComposer.camera(), {
-			blendFunction: this.blendFunction() || BlendFunction.ADD,
+			blendFunction: this.blendFunction() ?? BlendFunction.ADD,
 			luminanceThreshold: this.luminanceThreshold(),
 			luminanceSmoothing: this.luminanceSmoothing(),
 			mipmapBlur: this.mipmapBlur(),
@@ -161,6 +201,11 @@ export class NgtpSelectiveBloom {
 	});
 
 	constructor() {
+		effect((onCleanup) => {
+			const bloomEffect = this.effect();
+			onCleanup(() => bloomEffect.dispose());
+		});
+
 		effect((onCleanup) => {
 			// skip input selection altogether if NgtSelection is used
 			if (this.selectionApi) return;
@@ -191,13 +236,20 @@ export class NgtpSelectiveBloom {
 			const lights = this.resolvedLights();
 			if (lights.length <= 0) return;
 
-			const [effect, invalidate] = [this.effect(), this.store.invalidate(), this.selectionLayer()];
+			const [layer, invalidate] = [this.selectionLayer(), this.store.invalidate()];
 
-			lights.forEach((light) => light && this.addLight(effect, light));
+			const releases: (() => void)[] = [];
+			for (const light of lights) {
+				if (light) {
+					releases.push(acquireLightLayer(light, layer));
+				}
+			}
 			invalidate();
 
 			onCleanup(() => {
-				lights.forEach((light) => light && this.removeLight(effect, light));
+				for (const release of releases) {
+					release();
+				}
 				invalidate();
 			});
 		});
@@ -215,25 +267,5 @@ export class NgtpSelectiveBloom {
 				invalidate();
 			});
 		});
-	}
-
-	/**
-	 * Enables the selection layer on a light source.
-	 *
-	 * @param effect - The SelectiveBloomEffect instance
-	 * @param light - The light to enable on the selection layer
-	 */
-	private addLight(effect: SelectiveBloomEffect, light: THREE.Object3D) {
-		light.layers.enable(effect.selection.layer);
-	}
-
-	/**
-	 * Disables the selection layer on a light source.
-	 *
-	 * @param effect - The SelectiveBloomEffect instance
-	 * @param light - The light to disable from the selection layer
-	 */
-	private removeLight(effect: SelectiveBloomEffect, light: THREE.Object3D) {
-		light.layers.disable(effect.selection.layer);
 	}
 }

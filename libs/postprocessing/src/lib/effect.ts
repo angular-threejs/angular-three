@@ -1,7 +1,16 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, Directive, inject, input } from '@angular/core';
+import {
+	CUSTOM_ELEMENTS_SCHEMA,
+	ChangeDetectionStrategy,
+	Component,
+	Directive,
+	computed,
+	inject,
+	input,
+} from '@angular/core';
 import { injectStore } from 'angular-three';
 import { createNoopInjectionToken } from 'ngxtension/create-injection-token';
 import { BlendFunction } from 'postprocessing';
+import { NgtpEffectComposer } from './effect-composer';
 
 /**
  * Injection token for providing default effect options.
@@ -85,9 +94,10 @@ export class NgtpEffect {
 	opacity = input(this.defaultEffectOptions?.opacity);
 
 	private store = injectStore();
+	private composer = inject(NgtpEffectComposer, { optional: true });
 
-	/** The current camera from the store */
-	camera = this.store.camera;
+	/** The current camera from the parent effect composer, or the store camera as fallback */
+	camera = computed(() => this.composer?.camera() ?? this.store.camera());
 
 	/** Function to invalidate the render loop, triggering a re-render */
 	invalidate = this.store.invalidate;

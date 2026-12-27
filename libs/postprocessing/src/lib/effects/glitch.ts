@@ -1,13 +1,17 @@
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, effect, input } from '@angular/core';
-import { NgtArgs, NgtVector2, injectStore, pick, vector2 } from 'angular-three';
+import { NgtArgs, NgtVector2, injectStore, pick } from 'angular-three';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { GlitchEffect, GlitchMode } from 'postprocessing';
+import * as THREE from 'three';
 
 /**
  * Configuration options for the glitch effect.
  * Extends GlitchEffect options with additional control properties.
  */
-export type GlitchOptions = NonNullable<ConstructorParameters<typeof GlitchEffect>[0]> &
+export type GlitchOptions = Omit<
+	NonNullable<ConstructorParameters<typeof GlitchEffect>[0]>,
+	'delay' | 'duration' | 'chromaticAberrationOffset' | 'strength'
+> &
 	Partial<{
 		/** The glitch mode (SPORADIC, CONSTANT_MILD, CONSTANT_WILD, DISABLED) */
 		mode: GlitchMode;
@@ -22,6 +26,8 @@ export type GlitchOptions = NonNullable<ConstructorParameters<typeof GlitchEffec
 		/** Strength of the glitch effect [x, y] */
 		strength: NgtVector2;
 	}>;
+
+const defaultOptions: GlitchOptions = { active: true };
 
 /**
  * Angular component that applies a glitch effect to the scene.
@@ -60,7 +66,7 @@ export class NgtpGlitch {
 	 * @default { active: true }
 	 * @see GlitchOptions
 	 */
-	options = input({ active: true } as GlitchOptions, { transform: mergeInputs({ active: true }) });
+	options = input(defaultOptions, { transform: mergeInputs(defaultOptions) });
 
 	private active = pick(this.options, 'active');
 	private mode = pick(this.options, 'mode');
@@ -70,10 +76,10 @@ export class NgtpGlitch {
 	private blendFunction = pick(this.options, 'blendFunction');
 	private perturbationMap = pick(this.options, 'perturbationMap');
 
-	private delay = vector2(this.options, 'delay');
-	private duration = vector2(this.options, 'duration');
-	private chromaticAberrationOffset = vector2(this.options, 'chromaticAberrationOffset');
-	private strength = vector2(this.options, 'strength');
+	private delay = this.optionalVector2('delay');
+	private duration = this.optionalVector2('duration');
+	private chromaticAberrationOffset = this.optionalVector2('chromaticAberrationOffset');
+	private strength = this.optionalVector2('strength');
 
 	private store = injectStore();
 
@@ -104,7 +110,7 @@ export class NgtpGlitch {
 				this.mode(),
 				this.active(),
 			];
-			glitchEffect.mode = active ? mode || GlitchMode.SPORADIC : GlitchMode.DISABLED;
+			glitchEffect.mode = active ? (mode ?? GlitchMode.SPORADIC) : GlitchMode.DISABLED;
 			invalidate();
 		});
 
@@ -112,5 +118,19 @@ export class NgtpGlitch {
 			const effect = this.effect();
 			onCleanup(() => effect.dispose());
 		});
+	}
+
+	private optionalVector2(key: 'delay' | 'duration' | 'chromaticAberrationOffset' | 'strength') {
+		const raw = pick(this.options, key);
+		return computed(
+			() => {
+				const value = raw();
+				if (value == null) return undefined;
+				if (typeof value === 'number') return new THREE.Vector2().setScalar(value);
+				if (Array.isArray(value)) return new THREE.Vector2(...value);
+				return value;
+			},
+			{ equal: (a, b) => a === b || (!!a && !!b && a.equals(b)) },
+		);
 	}
 }

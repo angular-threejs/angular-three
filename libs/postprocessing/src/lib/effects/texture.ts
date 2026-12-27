@@ -1,5 +1,13 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, effect, input } from '@angular/core';
-import { NgtArgs, injectStore, loaderResource, pick } from 'angular-three';
+import {
+	CUSTOM_ELEMENTS_SCHEMA,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	effect,
+	input,
+	untracked,
+} from '@angular/core';
+import { NgtArgs, injectStore, loaderResource, omit, pick } from 'angular-three';
 import { TextureEffect } from 'postprocessing';
 import * as THREE from 'three';
 
@@ -12,7 +20,7 @@ export type TextureOptions = Omit<ConstructorParameters<typeof TextureEffect>[0]
 @Component({
 	selector: 'ngtp-texture',
 	template: `
-		<ngt-primitive *args="[effect()]" [dispose]="null" />
+		<ngt-primitive *args="[effect()]" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -24,6 +32,7 @@ export class NgtpTexture {
 	private textureSrc = pick(this.options, 'textureSrc');
 	private texture = pick(this.options, 'texture');
 	private opacity = pick(this.options, 'opacity');
+	private ctorOptions = omit(this.options, ['textureSrc', 'texture', 'opacity']);
 
 	private store = injectStore();
 
@@ -32,18 +41,20 @@ export class NgtpTexture {
 		() => this.textureSrc() || '',
 		{
 			onLoad: (texture) => {
+				if (!texture) return;
 				texture.colorSpace = THREE.SRGBColorSpace;
 				texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
 			},
 		},
 	);
 
+	private hasTexture = computed(() => Boolean(this.loadedTexture.value() || this.texture()));
+
 	effect = computed(() => {
-		const { textureSrc: _, texture, opacity: __, ...options } = this.options();
-		const loaded = this.loadedTexture.value();
-		const t = loaded || texture;
+		if (!this.hasTexture()) return null;
+		const t = untracked(this.loadedTexture.value) || untracked(this.texture);
 		if (!t) return null;
-		return new TextureEffect({ ...options, texture: t });
+		return new TextureEffect({ ...this.ctorOptions(), texture: t });
 	});
 
 	constructor() {
@@ -51,23 +62,25 @@ export class NgtpTexture {
 			const effect = this.effect();
 			if (!effect) return;
 
-			const opacity = this.opacity();
-			if (opacity === undefined) return;
-
-			const invalidate = this.store.invalidate();
-			effect.blendMode.opacity.value = opacity;
-			invalidate();
+			const nextOpacity = this.opacity() ?? 1;
+			if (effect.blendMode.opacity.value !== nextOpacity) {
+				const invalidate = this.store.invalidate();
+				effect.blendMode.opacity.value = nextOpacity;
+				invalidate();
+			}
 		});
 
 		effect(() => {
 			const effect = this.effect();
 			if (!effect) return;
 
+			const loaded = this.loadedTexture.value();
 			const texture = this.texture();
-			if (!texture) return;
+			const t = loaded || texture;
+			if (!t || effect.texture === t) return;
 
 			const invalidate = this.store.invalidate();
-			effect.texture = texture;
+			effect.texture = t;
 			invalidate();
 		});
 

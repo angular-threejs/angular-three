@@ -135,8 +135,6 @@ export class TiltShift2Effect extends Effect {
  */
 export type TiltShift2EffectOptions = Partial<NonNullable<ConstructorParameters<typeof TiltShift2Effect>[0]>>;
 
-extend({ TiltShift2Effect });
-
 /**
  * Angular component that applies an alternative tilt-shift effect.
  *
@@ -178,4 +176,8 @@ export class NgtpTiltShift2 {
 	protected hostEffect = inject(NgtpEffect, { host: true });
 
 	effectRef = viewChild<ElementRef<TiltShift2Effect>>('effect');
+
+	constructor() {
+		extend({ TiltShift2Effect });
+	}
 }

@@ -2,18 +2,22 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 	ChangeDetectionStrategy,
 	Component,
+	DestroyRef,
 	ElementRef,
+	Renderer2,
 	computed,
 	effect,
+	inject,
 	input,
+	signal,
+	untracked,
 	viewChild,
 } from '@angular/core';
 import { beforeRender, extend, getInstanceState, injectStore, pick } from 'angular-three';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import {
+	CopyPass,
 	DepthDownsamplingPass,
-	Effect,
-	EffectAttribute,
 	EffectComposer,
 	EffectPass,
 	NormalPass,
@@ -23,6 +27,16 @@ import {
 import * as THREE from 'three';
 import { Group } from 'three';
 import { isWebGL2Available } from 'three-stdlib';
+import {
+	NgtpEffectComposerMergeMode,
+	PassEntry,
+	areNodeListsEqual,
+	orderedNodes,
+	partitionEffects,
+} from './pass-utils';
+import { acquireAutoClearGuard, acquireToneMappingGuard, withPreservedAutoClear } from './renderer-guards';
+
+export type { NgtpEffectComposerMergeMode } from './pass-utils';
 
 /**
  * Configuration options for the effect composer.
@@ -98,6 +112,31 @@ export interface NgtpEffectComposerOptions {
 	 * @default undefined
 	 */
 	scene?: THREE.Scene;
+
+	/**
+	 * Whether the last pass automatically renders to screen.
+	 * Set to `false` when rendering into an offscreen target or manually controlling `renderToScreen`.
+	 * @default true
+	 */
+	autoRenderToScreen?: boolean;
+
+	/**
+	 * Strategy for merging contiguous effects into `EffectPass` instances.
+	 *
+	 * - `'auto'`: merges contiguous effects with at most one convolution effect and without
+	 *   mixing convolution and `mainUv` effects in the same pass.
+	 * - `'all'`: merges all contiguous effects unconditionally into a single pass
+	 *   (incompatible combinations may throw in `postprocessing`).
+	 * - `'none'`: creates a separate `EffectPass` per effect.
+	 * @default 'auto'
+	 */
+	mergeMode?: NgtpEffectComposerMergeMode;
+
+	/**
+	 * Custom factory for creating the initial render pass instead of the default `RenderPass`.
+	 * @default undefined
+	 */
+	renderPass?: (scene: THREE.Scene, camera: THREE.Camera) => Pass;
 }
 
 const defaultOptions: NgtpEffectComposerOptions = {
@@ -106,16 +145,16 @@ const defaultOptions: NgtpEffectComposerOptions = {
 	autoClear: true,
 	multisampling: 8,
 	frameBufferType: THREE.HalfFloatType,
+	autoRenderToScreen: true,
+	mergeMode: 'auto',
 };
 
-/**
- * Checks if an effect has the convolution attribute.
- *
- * @param effect - The effect to check
- * @returns True if the effect has the convolution attribute
- */
-function isConvolution(effect: Effect) {
-	return (effect.getAttributes() & EffectAttribute.CONVOLUTION) === EffectAttribute.CONVOLUTION;
+interface ComposerGeneration {
+	composer: EffectComposer;
+	normalPass: NormalPass | null;
+	downSamplingPass: DepthDownsamplingPass | null;
+	ownedBasePasses: Set<Pass>;
+	disposed: boolean;
 }
 
 /**
@@ -160,15 +199,40 @@ export class NgtpEffectComposer {
 	options = input(defaultOptions, { transform: mergeInputs(defaultOptions) });
 
 	private store = injectStore();
+	private renderer = inject(Renderer2);
+	private destroyRef = inject(DestroyRef);
 
 	private depthBuffer = pick(this.options, 'depthBuffer');
 	private stencilBuffer = pick(this.options, 'stencilBuffer');
 	private multisampling = pick(this.options, 'multisampling');
 	private frameBufferType = pick(this.options, 'frameBufferType');
 	private enableNormalPass = pick(this.options, 'enableNormalPass');
-	private resolutionScale = pick(this.options, 'resolutionScale');
 	private enabled = pick(this.options, 'enabled');
 	private renderPriority = pick(this.options, 'renderPriority');
+	private autoRenderToScreen = pick(this.options, 'autoRenderToScreen');
+	private mergeMode = pick(this.options, 'mergeMode');
+	private renderPass = pick(this.options, 'renderPass');
+
+	private rebuildVersion = signal(0);
+	private activeComposerGenerations = new Set<ComposerGeneration>();
+	private activeTrailingCopyPass: CopyPass | null = null;
+
+	/**
+	 * Whether auto-clear is enabled for this composer.
+	 */
+	autoClear = pick(this.options, 'autoClear');
+
+	/**
+	 * Resolution scale configured on this composer.
+	 */
+	resolutionScale = pick(this.options, 'resolutionScale');
+
+	/**
+	 * Registry of toggleable borrowed passes (such as those created by `NgtpEffectGroup` or `NgtpN8AO`).
+	 * When a registered pass is terminal and `autoRenderToScreen` is enabled, the composer manages a
+	 * trailing `CopyPass` fallback so toggling `pass.enabled` never blanks the screen.
+	 */
+	readonly groupPasses = new WeakSet<Pass>();
 
 	/**
 	 * The scene used for rendering effects.
@@ -184,6 +248,16 @@ export class NgtpEffectComposer {
 
 	private groupRef = viewChild.required<ElementRef<THREE.Group>>('group');
 
+	private orderedChildren = computed(
+		() => {
+			const group = this.groupRef().nativeElement;
+			const instanceState = getInstanceState(group);
+			if (!instanceState) return [];
+			return orderedNodes(group, instanceState.nonObjects(), this.renderer);
+		},
+		{ equal: areNodeListsEqual },
+	);
+
 	/**
 	 * Computed render priority based on whether the composer is enabled.
 	 * Returns 0 when disabled, otherwise returns the configured renderPriority.
@@ -198,7 +272,7 @@ export class NgtpEffectComposer {
 	 * Creates and configures the effect composer with render pass, normal pass,
 	 * and depth downsampling pass based on options.
 	 */
-	private composerData = computed(() => {
+	private composerData = computed<ComposerGeneration>(() => {
 		const webGL2Available = isWebGL2Available();
 		const [
 			gl,
@@ -210,6 +284,7 @@ export class NgtpEffectComposer {
 			frameBufferType,
 			enableNormalPass,
 			resolutionScale,
+			renderPassFactory,
 		] = [
 			this.store.gl(),
 			this.scene(),
@@ -220,34 +295,69 @@ export class NgtpEffectComposer {
 			this.frameBufferType(),
 			this.enableNormalPass(),
 			this.resolutionScale(),
+			this.renderPass(),
 		];
 
-		// initialize composer
-		const composer = new EffectComposer(gl, {
-			depthBuffer,
-			stencilBuffer,
-			multisampling: multisampling > 0 && webGL2Available ? multisampling : 0,
-			frameBufferType,
-		});
+		const autoRenderToScreen = untracked(this.autoRenderToScreen) ?? true;
 
-		// add render pass
-		composer.addPass(new RenderPass(scene, camera));
+		// initialize composer without leaving gl.autoClear mutated if disabled
+		const composer = withPreservedAutoClear(
+			gl,
+			() =>
+				new EffectComposer(gl, {
+					depthBuffer,
+					stencilBuffer,
+					multisampling: multisampling > 0 && webGL2Available ? multisampling : 0,
+					frameBufferType,
+				}),
+		);
 
-		// create normal pass
-		let downSamplingPass = null;
-		let normalPass = null;
-		if (enableNormalPass) {
-			normalPass = new NormalPass(scene, camera);
-			normalPass.enabled = false;
-			composer.addPass(normalPass);
-			if (resolutionScale !== undefined && webGL2Available) {
-				downSamplingPass = new DepthDownsamplingPass({ normalBuffer: normalPass.texture, resolutionScale });
-				downSamplingPass.enabled = false;
-				composer.addPass(downSamplingPass);
+		let initialRenderPass: Pass | null = null;
+		let downSamplingPass: DepthDownsamplingPass | null = null;
+		let normalPass: NormalPass | null = null;
+		const ownedBasePasses = new Set<Pass>();
+
+		try {
+			composer.autoRenderToScreen = autoRenderToScreen;
+
+			// add initial render pass
+			initialRenderPass = renderPassFactory ? renderPassFactory(scene, camera) : new RenderPass(scene, camera);
+			composer.addPass(initialRenderPass);
+			ownedBasePasses.add(initialRenderPass);
+
+			// create normal pass
+			if (enableNormalPass) {
+				normalPass = new NormalPass(scene, camera);
+				normalPass.enabled = false;
+				composer.addPass(normalPass);
+				ownedBasePasses.add(normalPass);
+				if (resolutionScale !== undefined && webGL2Available) {
+					downSamplingPass = new DepthDownsamplingPass({ normalBuffer: normalPass.texture, resolutionScale });
+					downSamplingPass.enabled = false;
+					composer.addPass(downSamplingPass);
+					ownedBasePasses.add(downSamplingPass);
+				}
 			}
+		} catch (err) {
+			for (const pass of [downSamplingPass, normalPass, initialRenderPass]) {
+				if (pass && !composer.passes.includes(pass)) {
+					pass.dispose();
+				}
+			}
+			composer.dispose();
+			throw err;
 		}
 
-		return { composer, normalPass, downSamplingPass };
+		const generation: ComposerGeneration = {
+			composer,
+			normalPass,
+			downSamplingPass,
+			ownedBasePasses,
+			disposed: false,
+		};
+		this.activeComposerGenerations.add(generation);
+
+		return generation;
 	});
 
 	/**
@@ -258,94 +368,247 @@ export class NgtpEffectComposer {
 	normalPass = pick(this.composerData, 'normalPass');
 	downSamplingPass = pick(this.composerData, 'downSamplingPass');
 
+	/**
+	 * Signals the composer to reconcile its pass list on the next effect flush.
+	 */
+	requestRebuild(): void {
+		this.rebuildVersion.update((v) => v + 1);
+	}
+
+	private disposeGeneration(gen: ComposerGeneration): void {
+		if (gen.disposed) return;
+		gen.disposed = true;
+		this.activeComposerGenerations.delete(gen);
+
+		const composerDepth =
+			(gen.composer as unknown as { stableDepthTexture?: THREE.Texture | null }).stableDepthTexture ??
+			gen.composer.inputBuffer?.depthTexture ??
+			null;
+
+		for (const pass of [...gen.composer.passes]) {
+			if (!gen.ownedBasePasses.has(pass)) {
+				gen.composer.removePass(pass);
+				if (pass instanceof EffectPass) {
+					const passDepth = pass.getDepthTexture();
+					if (composerDepth !== null && passDepth === composerDepth) {
+						pass.setDepthTexture(null as unknown as THREE.Texture);
+					}
+				}
+			}
+		}
+
+		gen.composer.dispose();
+	}
+
+	private syncRenderToScreen(
+		composer: EffectComposer,
+		trailingCopyPass: CopyPass | null,
+		autoRenderToScreen: boolean,
+	): void {
+		composer.autoRenderToScreen = autoRenderToScreen;
+		if (!autoRenderToScreen) return;
+
+		const passes = composer.passes;
+		if (passes.length === 0) return;
+
+		if (trailingCopyPass && passes[passes.length - 1] === trailingCopyPass) {
+			const terminalPass = passes.length > 1 ? passes[passes.length - 2] : null;
+			if (terminalPass?.enabled) {
+				trailingCopyPass.enabled = false;
+				for (const pass of passes) {
+					pass.renderToScreen = pass === terminalPass;
+				}
+			} else {
+				trailingCopyPass.enabled = true;
+				for (const pass of passes) {
+					pass.renderToScreen = pass === trailingCopyPass;
+				}
+			}
+			return;
+		}
+
+		if (trailingCopyPass) {
+			trailingCopyPass.enabled = false;
+		}
+
+		let lastEnabledPass: Pass | null = null;
+		for (let i = passes.length - 1; i >= 0; i--) {
+			if (passes[i].enabled) {
+				lastEnabledPass = passes[i];
+				break;
+			}
+		}
+
+		if (lastEnabledPass) {
+			for (const pass of passes) {
+				pass.renderToScreen = pass === lastEnabledPass;
+			}
+		}
+	}
+
 	constructor() {
 		extend({ Group });
 
-		// NOTE: Disable tone mapping because threejs disallows tonemapping on render targets
+		this.destroyRef.onDestroy(() => {
+			for (const gen of [...this.activeComposerGenerations]) {
+				this.disposeGeneration(gen);
+			}
+		});
+
+		// NOTE: Disable tone mapping and autoClear only while composer is enabled,
+		// ref-counted per WebGLRenderer so multiple composers and user overrides stay safe.
 		effect((onCleanup) => {
+			if (!this.enabled()) return;
 			const gl = this.store.gl();
-			const currentTonemapping = gl.toneMapping;
-			gl.toneMapping = THREE.NoToneMapping;
+			const releaseToneMapping = acquireToneMappingGuard(gl);
+			const releaseAutoClear = acquireAutoClearGuard(gl);
 			onCleanup(() => {
-				gl.toneMapping = currentTonemapping;
+				releaseToneMapping();
+				releaseAutoClear();
 			});
 		});
 
 		effect(() => {
-			const [composer, width, height] = [
+			const [composer, width, height, _dpr] = [
 				this.effectComposer(),
 				this.store.size.width(),
 				this.store.size.height(),
+				this.store.viewport.dpr(),
 			];
+			void _dpr;
 			if (composer) {
 				composer.setSize(width, height);
 			}
 		});
 
 		effect((onCleanup) => {
-			const [group, { composer, normalPass, downSamplingPass }, camera] = [
-				this.groupRef().nativeElement,
+			const [{ composer, normalPass, downSamplingPass }, camera, children, mergeMode, autoRenderToScreen] = [
 				this.composerData(),
 				this.camera(),
+				this.orderedChildren(),
+				this.mergeMode() ?? 'auto',
+				this.autoRenderToScreen() ?? true,
+				this.rebuildVersion(),
 			];
 
-			const passes: Pass[] = [];
+			const prevAutoRenderToScreen = composer.autoRenderToScreen;
+			composer.autoRenderToScreen = autoRenderToScreen;
+			if (prevAutoRenderToScreen && !autoRenderToScreen) {
+				for (const pass of composer.passes) {
+					pass.renderToScreen = false;
+				}
+			}
 
-			if (composer) {
-				const instanceState = getInstanceState(group);
-				if (!instanceState) return;
+			const entries: PassEntry[] = partitionEffects(camera, children, mergeMode);
+			const addedPasses: Pass[] = [];
+			const addedBorrowedPasses = new Set<Pass>();
+			let trailingCopyPass: CopyPass | null = null;
+			let cleanedUp = false;
 
-				const children = instanceState.nonObjects();
-				for (let i = 0; i < children.length; i++) {
-					const child = children[i];
-					if (child instanceof Effect) {
-						const effects: Effect[] = [child];
+			const rollbackAndCleanup = () => {
+				if (cleanedUp) return;
+				cleanedUp = true;
 
-						if (!isConvolution(child)) {
-							let next: unknown = null;
-							while ((next = children[i + 1]) instanceof Effect) {
-								if (isConvolution(next)) break;
-								effects.push(next as Effect);
-								i++;
-							}
+				if (trailingCopyPass && this.activeTrailingCopyPass === trailingCopyPass) {
+					this.activeTrailingCopyPass = null;
+				}
+
+				const composerDepth =
+					(composer as unknown as { stableDepthTexture?: THREE.Texture | null }).stableDepthTexture ??
+					composer.inputBuffer?.depthTexture ??
+					null;
+
+				for (let i = addedPasses.length - 1; i >= 0; i--) {
+					composer.removePass(addedPasses[i]);
+				}
+
+				if (trailingCopyPass) {
+					trailingCopyPass.dispose();
+				}
+
+				for (let i = entries.length - 1; i >= 0; i--) {
+					const entry = entries[i];
+					if (entry.owned) {
+						entry.pass.dispose();
+					} else if (addedBorrowedPasses.has(entry.pass) && entry.pass instanceof EffectPass) {
+						const passDepth = entry.pass.getDepthTexture();
+						if (composerDepth !== null && passDepth === composerDepth) {
+							entry.pass.setDepthTexture(null as unknown as THREE.Texture);
 						}
-
-						const pass = new EffectPass(camera, ...effects);
-						passes.push(pass);
-					} else if (child instanceof Pass) {
-						passes.push(child);
 					}
 				}
 
-				for (const pass of passes) {
-					composer.addPass(pass);
-				}
-
-				if (normalPass) normalPass.enabled = true;
-				if (downSamplingPass) downSamplingPass.enabled = true;
-			}
-
-			onCleanup(() => {
-				for (const pass of passes) composer?.removePass(pass);
 				if (normalPass) normalPass.enabled = false;
 				if (downSamplingPass) downSamplingPass.enabled = false;
+			};
+
+			onCleanup(rollbackAndCleanup);
+
+			try {
+				for (const entry of entries) {
+					if (autoRenderToScreen && this.groupPasses.has(entry.pass)) {
+						entry.pass.renderToScreen = false;
+					}
+					addedPasses.push(entry.pass);
+					if (!entry.owned) {
+						addedBorrowedPasses.add(entry.pass);
+					}
+					composer.addPass(entry.pass);
+				}
+
+				if (entries.length > 0 && this.groupPasses.has(entries[entries.length - 1].pass) && autoRenderToScreen) {
+					trailingCopyPass = new CopyPass();
+					addedPasses.push(trailingCopyPass);
+					composer.addPass(trailingCopyPass);
+				}
+
+				this.activeTrailingCopyPass = trailingCopyPass;
+
+				if (entries.length > 0) {
+					if (normalPass) normalPass.enabled = true;
+					if (downSamplingPass) downSamplingPass.enabled = true;
+				} else {
+					if (normalPass) normalPass.enabled = false;
+					if (downSamplingPass) downSamplingPass.enabled = false;
+				}
+
+				this.syncRenderToScreen(composer, trailingCopyPass, autoRenderToScreen);
+			} catch (err) {
+				rollbackAndCleanup();
+				throw err;
+			}
+		});
+
+		effect((onCleanup) => {
+			const gen = this.composerData();
+			for (const other of [...this.activeComposerGenerations]) {
+				if (other !== gen) {
+					this.disposeGeneration(other);
+				}
+			}
+			onCleanup(() => {
+				this.disposeGeneration(gen);
 			});
 		});
 
 		beforeRender(
 			({ delta }) => {
-				const [composer, { enabled, autoClear, stencilBuffer }, gl] = [
+				const [composer, { enabled, autoClear, stencilBuffer, autoRenderToScreen }, gl] = [
 					this.effectComposer(),
 					this.options(),
 					this.store.snapshot.gl,
 				];
 
 				if (enabled) {
+					this.syncRenderToScreen(composer, this.activeTrailingCopyPass, autoRenderToScreen ?? true);
 					const currentAutoClear = gl.autoClear;
 					gl.autoClear = autoClear;
-					if (stencilBuffer && !autoClear) gl.clearStencil();
-					composer.render(delta);
-					gl.autoClear = currentAutoClear;
+					try {
+						if (stencilBuffer && !autoClear) gl.clearStencil();
+						composer.render(delta);
+					} finally {
+						gl.autoClear = currentAutoClear;
+					}
 				}
 			},
 			{ priority: this.priority },

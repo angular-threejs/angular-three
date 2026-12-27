@@ -47,7 +47,7 @@ export interface LUTOptions {
 @Component({
 	selector: 'ngtp-lut',
 	template: `
-		<ngt-primitive *args="[effect()]" [dispose]="null" />
+		<ngt-primitive *args="[effect()]" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],

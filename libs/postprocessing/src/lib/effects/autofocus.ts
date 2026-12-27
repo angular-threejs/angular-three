@@ -36,7 +36,7 @@ const defaultOptions: AutofocusOptions = {
 @Component({
 	selector: 'ngtp-autofocus',
 	template: `
-		<ngt-primitive *args="[dofEffect()]" [dispose]="null" />
+		<ngt-primitive *args="[dofEffect()]" />
 		@if (debugSize(); as debugSize) {
 			<ngt-mesh #hitpointMesh>
 				<ngt-sphere-geometry *args="[debugSize, 16, 16]" />

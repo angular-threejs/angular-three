@@ -44,6 +44,21 @@ A high-quality screen-space ambient occlusion (SSAO) effect component. N8AO adds
 </ngtp-effect-composer>
 ```
 
+### Toggling at Runtime
+
+Use the top-level `[enabled]` input to toggle the N8AO pass without rebuilding composer passes or recompiling shaders:
+
+```html
+<ngtp-effect-composer>
+	<ngtp-n8ao [enabled]="aoEnabled()" [options]="{ intensity: 3 }" />
+</ngtp-effect-composer>
+```
+
+When `NgtpN8AO` is the terminal pass in `NgtpEffectComposer` (with `autoRenderToScreen` enabled):
+
+- While `[enabled]` is `true`, `NgtpEffectComposer` keeps `renderToScreen = true` directly on `NgtpN8AO` and disables its trailing fallback `CopyPass`, so `NgtpN8AO`'s default `gammaCorrection: true` is never double-encoded.
+- When `[enabled]` is `false`, `NgtpEffectComposer` automatically enables its trailing `CopyPass` so the previous render output still presents to screen instead of rendering blank.
+
 ### Component Example
 
 ```typescript
@@ -79,6 +94,13 @@ export class SceneComponent {
 	};
 }
 ```
+
+## Inputs
+
+| Input     | Type                       | Default          | Description                                                               |
+| --------- | -------------------------- | ---------------- | ------------------------------------------------------------------------- |
+| `enabled` | `boolean`                  | `true`           | Toggles `pass.enabled` directly without rebuilding composer passes        |
+| `options` | `Partial<NgtpN8AOOptions>` | `defaultOptions` | Configuration options applied to the underlying `N8AOPostPass` instance   |
 
 ## Options
 
@@ -117,6 +139,10 @@ export class SceneComponent {
 | `colorMultiply`          | `boolean`                                                 | `true`    | Multiply the color instead of darkening                                       |
 | `transparencyAware`      | `boolean`                                                 | `false`   | Handle transparent objects correctly                                          |
 | `accumulate`             | `boolean`                                                 | `false`   | Accumulate samples over frames for better quality                             |
+| `depthMips`              | `boolean`                                                 | `true`\*  | Read coarser depth mips for far AO samples (`n8ao` v2+ only; ignored on v1)   |
+| `neuralDenoise`          | `boolean`                                                 | `false`\* | Enable neural denoising (`n8ao` v2+ only; ignored on v1; locks `denoiseRadius` to `12` and `denoiseIterations` to `2`, restricts `aoSamples` to `4`–`64` and `denoiseSamples` to `2`–`16` while active) |
+
+\* `depthMips` and `neuralDenoise` are feature-tested against `pass.configuration` and only applied on `n8ao` v2+. When `neuralDenoise` is `true`, `n8ao` locks `denoiseRadius` to `12` and `denoiseIterations` to `2`, and restricts `aoSamples` to `4`–`64` and `denoiseSamples` to `2`–`16` (out-of-range values are omitted while active); turning `neuralDenoise` off restores configured values cleanly.
 
 ## Tips
 

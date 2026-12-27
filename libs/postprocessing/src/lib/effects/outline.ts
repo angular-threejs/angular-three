@@ -7,7 +7,7 @@ import {
 	ElementRef,
 	inject,
 	input,
-	untracked,
+	isDevMode,
 } from '@angular/core';
 import { injectStore, NgtArgs, NgtSelectionApi, omit, pick, resolveRef } from 'angular-three';
 import { mergeInputs } from 'ngxtension/inject-inputs';
@@ -100,6 +100,8 @@ export class NgtpOutline {
 	private blur = pick(this.options, 'blur');
 	private xRay = pick(this.options, 'xRay');
 	private restOptions = omit(this.options, [
+		'selection',
+		'selectionLayer',
 		'blendFunction',
 		'patternTexture',
 		'edgeStrength',
@@ -147,7 +149,7 @@ export class NgtpOutline {
 			this.kernelSize(),
 			this.blur(),
 			this.xRay(),
-			untracked(this.restOptions),
+			this.restOptions(),
 		];
 
 		return new OutlineEffect(scene, camera, {
@@ -167,6 +169,18 @@ export class NgtpOutline {
 	});
 
 	constructor() {
+		if (isDevMode()) {
+			let warnedAutoClear = false;
+			effect(() => {
+				if (!warnedAutoClear && this.effectComposer.autoClear() !== false) {
+					warnedAutoClear = true;
+					console.warn(
+						'[NGT PostProcessing]: ngtp-outline requires NgtpEffectComposer autoClear to be false for proper rendering.',
+					);
+				}
+			});
+		}
+
 		effect((onCleanup) => {
 			const effect = this.effect();
 			onCleanup(() => effect.dispose());
@@ -178,7 +192,7 @@ export class NgtpOutline {
 				this.store.invalidate(),
 				this.selectionLayer(),
 			];
-			effect.selectionLayer = selectionLayer;
+			effect.selection.layer = selectionLayer;
 			invalidate();
 		});
 

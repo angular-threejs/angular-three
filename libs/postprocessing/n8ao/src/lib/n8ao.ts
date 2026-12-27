@@ -2,6 +2,7 @@
 import { N8AOPostPass } from 'n8ao';
 
 import {
+	booleanAttribute,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -9,10 +10,12 @@ import {
 	effect,
 	inject,
 	input,
+	untracked,
 } from '@angular/core';
-import { applyProps, NgtArgs } from 'angular-three';
+import { applyProps, injectStore, NgtArgs } from 'angular-three';
 import { NgtpEffectComposer } from 'angular-three-postprocessing';
 import { mergeInputs } from 'ngxtension/inject-inputs';
+import { Pass } from 'postprocessing';
 import * as THREE from 'three';
 
 /**
@@ -151,6 +154,112 @@ export interface NgtpN8AOOptions {
 	 * @default undefined
 	 */
 	quality?: 'performance' | 'low' | 'medium' | 'high' | 'ultra';
+
+	/**
+	 * Whether far AO samples read coarser depth mips (`n8ao` v2+ only; ignored on `n8ao` v1).
+	 * @default true (in `n8ao` v2+)
+	 */
+	depthMips?: boolean;
+
+	/**
+	 * Whether to use neural denoising (`n8ao` v2+ only; ignored on `n8ao` v1).
+	 * While active, `n8ao` locks `denoiseRadius` to `12` and `denoiseIterations` to `2`,
+	 * and restricts `aoSamples` to `4`–`64` and `denoiseSamples` to `2`–`16`.
+	 * @default false (in `n8ao` v2+)
+	 */
+	neuralDenoise?: boolean;
+}
+
+const NEURAL_AO_SAMPLES_MIN = 4;
+const NEURAL_AO_SAMPLES_MAX = 64;
+const NEURAL_DENOISE_SAMPLES_MIN = 2;
+const NEURAL_DENOISE_SAMPLES_MAX = 16;
+
+const OWNED_QUAD_PROPERTIES = [
+	'effectShaderQuad',
+	'effectCompositerQuad',
+	'copyQuad',
+	'accumulationQuad',
+	'depthDownsampleQuad',
+	'poissonBlurQuad',
+	'poissonDenoiseQuad',
+	'depthCopyPass',
+] as const;
+
+interface DisposableLike {
+	dispose?: () => void;
+}
+
+interface FullscreenQuadLike extends DisposableLike {
+	material?: DisposableLike | null;
+	geometry?: DisposableLike | null;
+	_mesh?: {
+		material?: DisposableLike | null;
+		geometry?: DisposableLike | null;
+	} | null;
+}
+
+interface DepthMipAtlasLike extends DisposableLike {
+	quad?: FullscreenQuadLike | null;
+}
+
+function isPassOwnedDisposable(value: unknown): value is DisposableLike {
+	return (
+		value instanceof THREE.WebGLRenderTarget ||
+		value instanceof THREE.Material ||
+		value instanceof THREE.Texture ||
+		value instanceof Pass
+	);
+}
+
+function disposeN8AOPass(pass: Record<string, unknown> & { dispose: () => void }): void {
+	if ('depthTexture' in pass) {
+		pass['depthTexture'] = null;
+	}
+
+	const disposed = new Set<unknown>();
+	for (const key of Object.keys(pass)) {
+		const value = pass[key];
+		if (isPassOwnedDisposable(value)) {
+			disposed.add(value);
+		}
+	}
+	const fullscreenMaterial = pass['fullscreenMaterial'];
+	if (fullscreenMaterial && typeof fullscreenMaterial === 'object') {
+		disposed.add(fullscreenMaterial);
+	}
+
+	pass.dispose();
+
+	const depthMipAtlas = pass['depthMipAtlas'] as DepthMipAtlasLike | null | undefined;
+	if (depthMipAtlas && typeof depthMipAtlas.dispose === 'function' && !disposed.has(depthMipAtlas)) {
+		disposed.add(depthMipAtlas);
+		const atlasQuad = depthMipAtlas.quad;
+		if (atlasQuad && typeof atlasQuad === 'object') {
+			const atlasMaterial = atlasQuad.material ?? atlasQuad._mesh?.material;
+			const atlasGeometry = atlasQuad.geometry ?? atlasQuad._mesh?.geometry;
+			if (atlasMaterial) disposed.add(atlasMaterial);
+			if (atlasGeometry) disposed.add(atlasGeometry);
+		}
+		depthMipAtlas.dispose();
+	}
+
+	for (const key of OWNED_QUAD_PROPERTIES) {
+		const quad = pass[key] as FullscreenQuadLike | null | undefined;
+		if (!quad || typeof quad !== 'object') continue;
+
+		const material = quad.material ?? quad._mesh?.material;
+		if (material && typeof material.dispose === 'function' && !disposed.has(material)) {
+			disposed.add(material);
+			material.dispose();
+		}
+
+		const geometry = quad.geometry ?? quad._mesh?.geometry;
+		if (geometry && typeof geometry.dispose === 'function' && !disposed.has(geometry)) {
+			disposed.add(geometry);
+			geometry.dispose();
+		}
+	}
 }
 
 const defaultOptions: NgtpN8AOOptions = {
@@ -209,12 +318,20 @@ const defaultOptions: NgtpN8AOOptions = {
 })
 export class NgtpN8AO {
 	/**
+	 * Whether the N8AO pass is enabled.
+	 * Toggling this input switches `pass.enabled` directly without rebuilding composer passes.
+	 * @default true
+	 */
+	enabled = input(true, { transform: booleanAttribute });
+
+	/**
 	 * Configuration options for the N8AO effect.
 	 * @see NgtpN8AOOptions
 	 */
 	options = input(defaultOptions, { transform: mergeInputs(defaultOptions) });
 
 	private effectComposer = inject(NgtpEffectComposer);
+	private store = injectStore();
 
 	/**
 	 * The underlying N8AOPostPass instance.
@@ -222,15 +339,42 @@ export class NgtpN8AO {
 	 */
 	protected effect = computed(() => {
 		const [scene, camera] = [this.effectComposer.scene(), this.effectComposer.camera()];
-		return new N8AOPostPass(scene, camera);
+		const pass = new N8AOPostPass(scene, camera);
+		this.effectComposer.groupPasses.add(pass);
+		pass.enabled = untracked(this.enabled);
+		return pass;
 	});
 
 	constructor() {
 		effect(() => {
+			const [n8aoEffect, enabled] = [this.effect(), this.enabled()];
+			if (!n8aoEffect) return;
+			n8aoEffect.enabled = enabled;
+			this.store.snapshot.invalidate();
+		});
+
+		let lastPass: unknown = null;
+		let lastQuality: NgtpN8AOOptions['quality'] | undefined = undefined;
+
+		effect(() => {
 			const n8aoEffect = this.effect();
 			if (!n8aoEffect) return;
 
-			const { quality, ...configurations } = this.options();
+			const { quality, depthMips, neuralDenoise, logarithmicDepthBuffer, ...restConfigurations } = this.options();
+			const config = n8aoEffect.configuration;
+
+			const supportsDepthMips = 'depthMips' in config;
+			const supportsNeuralDenoise = 'neuralDenoise' in config;
+			const supportsLogDepth = 'logarithmicDepthBuffer' in config;
+
+			const wantNeural = neuralDenoise ?? false;
+			const wantDepthMips = depthMips ?? true;
+
+			if (supportsNeuralDenoise && !wantNeural && config.neuralDenoise) {
+				config.neuralDenoise = false;
+			}
+
+			let configToApply: Record<string, unknown>;
 			if (quality) {
 				const {
 					aoSamples: _aoSamples,
@@ -238,18 +382,54 @@ export class NgtpN8AO {
 					denoiseRadius: _denoiseRadius,
 					denoiseIterations: _denoiseIterations,
 					...nonPresetConfigurations
-				} = configurations;
-				applyProps(n8aoEffect.configuration, nonPresetConfigurations);
+				} = restConfigurations;
+				configToApply = nonPresetConfigurations;
+			} else if (supportsNeuralDenoise && wantNeural) {
+				const {
+					denoiseRadius: _denoiseRadius,
+					denoiseIterations: _denoiseIterations,
+					aoSamples,
+					denoiseSamples,
+					...otherConfigurations
+				} = restConfigurations;
+				configToApply = { ...otherConfigurations };
+				if (aoSamples >= NEURAL_AO_SAMPLES_MIN && aoSamples <= NEURAL_AO_SAMPLES_MAX) {
+					configToApply['aoSamples'] = aoSamples;
+				}
+				if (denoiseSamples >= NEURAL_DENOISE_SAMPLES_MIN && denoiseSamples <= NEURAL_DENOISE_SAMPLES_MAX) {
+					configToApply['denoiseSamples'] = denoiseSamples;
+				}
+			} else {
+				configToApply = { ...restConfigurations };
+			}
+
+			if (supportsLogDepth) {
+				configToApply['logarithmicDepthBuffer'] = logarithmicDepthBuffer;
+			}
+
+			applyProps(config, configToApply);
+
+			const qualityChanged = n8aoEffect !== lastPass || quality !== lastQuality;
+			if (quality && qualityChanged) {
 				const titleCaseQuality = quality.charAt(0).toUpperCase() + quality.slice(1);
 				n8aoEffect.setQualityMode(titleCaseQuality);
-			} else {
-				applyProps(n8aoEffect.configuration, configurations);
 			}
+			lastPass = n8aoEffect;
+			lastQuality = quality;
+
+			if (supportsNeuralDenoise && wantNeural && !config.neuralDenoise) {
+				config.neuralDenoise = true;
+			}
+			if (supportsDepthMips && config.depthMips !== wantDepthMips) {
+				config.depthMips = wantDepthMips;
+			}
+
+			this.store.snapshot.invalidate();
 		});
 
 		effect((onCleanup) => {
 			const effect = this.effect();
-			onCleanup(() => effect.dispose());
+			onCleanup(() => disposeN8AOPass(effect));
 		});
 	}
 }

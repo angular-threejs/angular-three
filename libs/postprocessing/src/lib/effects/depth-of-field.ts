@@ -7,7 +7,7 @@ import {
 	inject,
 	input,
 } from '@angular/core';
-import { NgtAnyRecord, NgtArgs, NgtVector3 } from 'angular-three';
+import { NgtArgs, NgtVector3, injectStore, omit, pick, vector3 } from 'angular-three';
 import { DepthOfFieldEffect, MaskFunction } from 'postprocessing';
 import * as THREE from 'three';
 import { NgtpEffectComposer } from '../effect-composer';
@@ -16,7 +16,7 @@ import { NgtpEffectComposer } from '../effect-composer';
  * Configuration options for the depth of field effect.
  * Extends DepthOfFieldEffect options with additional target and depth texture support.
  */
-type DOFOptions = NonNullable<ConstructorParameters<typeof DepthOfFieldEffect>[1]> &
+export type DepthOfFieldOptions = NonNullable<ConstructorParameters<typeof DepthOfFieldEffect>[1]> &
 	Partial<{ target: NgtVector3; depthTexture: { texture: THREE.Texture; packing: THREE.DepthPackingStrategies } }>;
 
 /**
@@ -53,40 +53,114 @@ type DOFOptions = NonNullable<ConstructorParameters<typeof DepthOfFieldEffect>[1
 export class NgtpDepthOfField {
 	/**
 	 * Configuration options for the depth of field effect.
-	 * @see DOFOptions
+	 * @see DepthOfFieldOptions
 	 */
-	options = input({} as DOFOptions);
+	options = input({} as DepthOfFieldOptions);
 
 	private effectComposer = inject(NgtpEffectComposer);
+	private store = injectStore();
+
+	private ctorOptions = omit(this.options, ['target', 'depthTexture']);
+	private target = vector3(this.options, 'target', true);
+	private depthTexture = pick(this.options, 'depthTexture');
+
+	private composerDepthTextures = new WeakMap<
+		DepthOfFieldEffect,
+		{ texture: THREE.Texture; packing?: THREE.DepthPackingStrategies }
+	>();
+	private lastCustomTextures = new WeakMap<DepthOfFieldEffect, THREE.Texture>();
+	private initialFocusDistances = new WeakMap<DepthOfFieldEffect, number>();
 
 	/**
 	 * Creates the DepthOfFieldEffect instance with the configured options.
-	 * Enables autofocus if a target is provided and applies depth texture settings.
 	 */
 	effect = computed(() => {
-		const [camera, options] = [this.effectComposer.camera(), this.options()];
+		const [camera, options] = [this.effectComposer.camera(), this.ctorOptions()];
 
-		const autoFocus = options.target != null;
+		const dofEffect = new DepthOfFieldEffect(camera, options);
 
-		const effect = new DepthOfFieldEffect(camera, options);
-
-		// Creating a target enables autofocus, NGT will set via props
-		if (autoFocus) effect.target = new THREE.Vector3();
-		// Depth texture for depth picking with optional packing strategy
-		if (options.depthTexture) {
-			effect.setDepthTexture(
-				options.depthTexture.texture,
-				options.depthTexture.packing as THREE.DepthPackingStrategies,
-			);
-		}
 		// Temporary fix that restores DOF 6.21.3 behavior, everything since then lets shapes leak through the blur
-		const maskPass = (effect as NgtAnyRecord)['maskPass'];
-		maskPass.maskFunction = MaskFunction.MULTIPLY_RGB_SET_ALPHA;
+		dofEffect.maskFunction = MaskFunction.MULTIPLY_RGB_SET_ALPHA;
+		this.initialFocusDistances.set(dofEffect, dofEffect.cocMaterial.focusDistance);
 
-		return effect;
+		return dofEffect;
 	});
 
 	constructor() {
+		effect(() => {
+			const [dofEffect, target] = [this.effect(), this.target()];
+
+			if (target) {
+				if (dofEffect.target) {
+					dofEffect.target.copy(target);
+				} else {
+					dofEffect.target = target.clone();
+				}
+			} else {
+				dofEffect.target = null;
+				const initialFocus = this.initialFocusDistances.get(dofEffect);
+				if (initialFocus !== undefined) {
+					dofEffect.cocMaterial.focusDistance = initialFocus;
+				}
+			}
+
+			this.store.snapshot.invalidate();
+		});
+
+		const originalSetDepthTexture = DepthOfFieldEffect.prototype.setDepthTexture;
+
+		effect((onCleanup) => {
+			const [dofEffect, custom] = [this.effect(), this.depthTexture()];
+
+			if (custom) {
+				const existingTexture = dofEffect.cocMaterial.uniforms['depthBuffer']?.value as
+					| THREE.Texture
+					| null
+					| undefined;
+				if (
+					existingTexture &&
+					existingTexture !== custom.texture &&
+					existingTexture !== this.lastCustomTextures.get(dofEffect)
+				) {
+					const rawPacking = dofEffect.cocMaterial.defines?.['DEPTH_PACKING'];
+					const parsedPacking = rawPacking !== undefined ? Number(rawPacking) : undefined;
+					this.composerDepthTextures.set(dofEffect, {
+						texture: existingTexture,
+						packing: Number.isFinite(parsedPacking)
+							? (parsedPacking as THREE.DepthPackingStrategies)
+							: undefined,
+					});
+				}
+
+				this.lastCustomTextures.set(dofEffect, custom.texture);
+				originalSetDepthTexture.call(dofEffect, custom.texture, custom.packing);
+
+				dofEffect.setDepthTexture = (depthTexture, depthPacking) => {
+					if (depthTexture === custom.texture) {
+						originalSetDepthTexture.call(dofEffect, depthTexture, depthPacking);
+					} else {
+						this.composerDepthTextures.set(dofEffect, {
+							texture: depthTexture,
+							packing: depthPacking,
+						});
+					}
+				};
+
+				onCleanup(() => {
+					delete (dofEffect as { setDepthTexture?: unknown }).setDepthTexture;
+				});
+			} else {
+				this.lastCustomTextures.delete(dofEffect);
+				const savedComposerDepth = this.composerDepthTextures.get(dofEffect);
+				if (savedComposerDepth) {
+					originalSetDepthTexture.call(dofEffect, savedComposerDepth.texture, savedComposerDepth.packing);
+					this.composerDepthTextures.delete(dofEffect);
+				}
+			}
+
+			this.store.snapshot.invalidate();
+		});
+
 		effect((onCleanup) => {
 			const depthOfFieldEffect = this.effect();
 			onCleanup(() => depthOfFieldEffect.dispose());

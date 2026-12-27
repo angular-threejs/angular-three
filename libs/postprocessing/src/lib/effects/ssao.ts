@@ -16,7 +16,7 @@ type SSAOOptions = NonNullable<ConstructorParameters<typeof SSAOEffect>[2]>;
 @Component({
 	selector: 'ngtp-ssao',
 	template: `
-		<ngt-primitive *args="[effect()]" [dispose]="null" />
+		<ngt-primitive *args="[effect()]" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],

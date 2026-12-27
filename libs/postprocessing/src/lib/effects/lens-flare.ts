@@ -13,7 +13,7 @@ import {
 	inject,
 	input,
 } from '@angular/core';
-import { NgtArgs, NgtVector3, beforeRender, injectStore, is, omit, vector3 } from 'angular-three';
+import { NgtArgs, NgtVector2, NgtVector3, beforeRender, injectStore, is, omit, vector3 } from 'angular-three';
 import { easing } from 'maath';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { BlendFunction, Effect } from 'postprocessing';
@@ -399,6 +399,14 @@ const LensFlareShader = {
 `,
 };
 
+function toVector2(value: NgtVector2 | undefined, fallback: THREE.Vector2): THREE.Vector2 {
+	if (value === undefined) return fallback.clone();
+	if (value instanceof THREE.Vector2) return value.clone();
+	if (Array.isArray(value)) return new THREE.Vector2(value[0], value[1]);
+	if (typeof value === 'number') return new THREE.Vector2(value, value);
+	return fallback.clone();
+}
+
 /**
  * A postprocessing effect that simulates camera lens flares.
  *
@@ -443,8 +451,8 @@ export class LensFlareEffect extends Effect {
 		blendFunction = BlendFunction.NORMAL,
 		enabled = true,
 		glareSize = 0.2,
-		lensPosition = [0.01, 0.01],
-		screenRes = [0, 0],
+		lensPosition = new THREE.Vector2(0.01, 0.01) as NgtVector2,
+		screenRes = new THREE.Vector2(0, 0) as NgtVector2,
 		starPoints = 6,
 		flareSize = 0.01,
 		flareSpeed = 0.01,
@@ -465,9 +473,9 @@ export class LensFlareEffect extends Effect {
 			uniforms: new Map<string, THREE.Uniform>([
 				['enabled', new THREE.Uniform(enabled)],
 				['glareSize', new THREE.Uniform(glareSize)],
-				['lensPosition', new THREE.Uniform(lensPosition)],
+				['lensPosition', new THREE.Uniform(toVector2(lensPosition, new THREE.Vector2(0.01, 0.01)))],
 				['time', new THREE.Uniform(0)],
-				['screenRes', new THREE.Uniform(screenRes)],
+				['screenRes', new THREE.Uniform(toVector2(screenRes, new THREE.Vector2(0, 0)))],
 				['starPoints', new THREE.Uniform(starPoints)],
 				['flareSize', new THREE.Uniform(flareSize)],
 				['flareSpeed', new THREE.Uniform(flareSpeed)],
@@ -484,6 +492,13 @@ export class LensFlareEffect extends Effect {
 				['opacity', new THREE.Uniform(opacity)],
 			]),
 		});
+	}
+
+	override setSize(width: number, height: number) {
+		const screenRes = this.uniforms.get('screenRes');
+		if (screenRes?.value instanceof THREE.Vector2) {
+			screenRes.value.set(width, height);
+		}
 	}
 
 	/**
@@ -545,7 +560,7 @@ const defaultOptions: LensFlareOptions = {
 @Component({
 	selector: 'ngtp-lens-flare',
 	template: `
-		<ngt-primitive *args="[effect()]" [parameters]="{ dispose: null }" />
+		<ngt-primitive *args="[effect()]" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -576,16 +591,13 @@ export class NgtpLensFlare {
 
 	constructor() {
 		effect(() => {
-			const [lensFlareEffect, width, height] = [
+			const [lensFlareEffect, width, height, dpr] = [
 				this.effect(),
-				this.store.viewport.width(),
-				this.store.viewport.height(),
+				this.store.size.width(),
+				this.store.size.height(),
+				this.store.viewport.dpr(),
 			];
-			const screenRes = lensFlareEffect.uniforms.get('screenRes');
-			if (screenRes) {
-				screenRes.value.x = width;
-				screenRes.value.y = height;
-			}
+			lensFlareEffect.setSize(width * dpr, height * dpr);
 		});
 
 		effect((onCleanup) => {
@@ -610,40 +622,46 @@ export class NgtpLensFlare {
 			const uOpacity = effect.uniforms.get('opacity');
 			if (!uLensPosition || !uOpacity) return;
 
-			let target = 1;
+			let target = 0;
 
 			if (followMouse) {
-				uLensPosition.value.x = pointer.x;
-				uLensPosition.value.y = pointer.y;
+				uLensPosition.value.set(pointer.x, pointer.y);
 				target = 0;
 			} else {
 				this.projectedPosition.copy(position).project(camera);
-				if (this.projectedPosition.z > 1) return;
+				if (this.projectedPosition.z > 1 || this.projectedPosition.z < -1) {
+					target = 1;
+				} else {
+					uLensPosition.value.set(this.projectedPosition.x, this.projectedPosition.y);
 
-				uLensPosition.value.x = this.projectedPosition.x;
-				uLensPosition.value.y = this.projectedPosition.y;
-
-				this.mouse2d.set(this.projectedPosition.x, this.projectedPosition.y);
-				raycaster.setFromCamera(this.mouse2d, camera);
-				const intersects = raycaster.intersectObjects(scene.children, true);
-				const { object } = intersects[0] ?? {};
-				if (object) {
-					if (object.userData?.['lensflare'] === 'no-occlusion') {
-						target = 0;
-					} else if (is.three<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(object, 'isMesh')) {
-						if (object.material.uniforms?.['_transmission']?.value > 0.2) {
-							//Check for MeshTransmissionMaterial
-							target = 0.2;
-						} else if (
-							'_transmission' in object.material &&
-							typeof object.material._transmission === 'number' &&
-							object.material._transmission > 0.2
-						) {
-							//Check for MeshPhysicalMaterial with transmission setting
-							target = 0.2;
-						} else if (object.material.transparent) {
-							// Check for OtherMaterials with transparent parameter
-							target = object.material.opacity;
+					this.mouse2d.set(this.projectedPosition.x, this.projectedPosition.y);
+					raycaster.setFromCamera(this.mouse2d, camera);
+					const distanceToLight = raycaster.ray.origin.distanceTo(position);
+					const intersects = raycaster.intersectObjects(scene.children, true);
+					const hit = intersects[0];
+					const object = hit && hit.distance < distanceToLight ? hit.object : undefined;
+					if (object) {
+						if (object.userData?.['lensflare'] === 'no-occlusion') {
+							target = 0;
+						} else if (is.three<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(object, 'isMesh')) {
+							if (object.material.uniforms?.['_transmission']?.value > 0.2) {
+								//Check for MeshTransmissionMaterial
+								target = 0.2;
+							} else if (
+								'_transmission' in object.material &&
+								typeof object.material._transmission === 'number' &&
+								object.material._transmission > 0.2
+							) {
+								//Check for MeshPhysicalMaterial with transmission setting
+								target = 0.2;
+							} else if (object.material.transparent) {
+								// Check for OtherMaterials with transparent parameter
+								target = object.material.opacity;
+							} else {
+								target = 1;
+							}
+						} else {
+							target = 1;
 						}
 					}
 				}

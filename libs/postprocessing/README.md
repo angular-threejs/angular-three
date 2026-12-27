@@ -29,19 +29,41 @@ This is a wrapper component that manages and applies post-processing effects to 
 
 ### Options (NgtpEffectComposerOptions)
 
-| Property           | Description                                                                                       | Default Value |
-| ------------------ | ------------------------------------------------------------------------------------------------- | ------------- |
-| `enabled`          | Whether the effect composer is enabled.                                                           | true          |
-| `depthBuffer`      | Whether to use a depth buffer.                                                                    | undefined     |
-| `enableNormalPass` | Whether to enable the normal pass. This is only used for SSGI currently.                          | undefined     |
-| `stencilBuffer`    | Whether to use a stencil buffer.                                                                  | undefined     |
-| `autoClear`        | Whether to automatically clear the output buffer before rendering.                                | true          |
-| `resolutionScale`  | A scaling factor for the resolution of the effect composer.                                       | undefined     |
-| `multisampling`    | The number of samples to use for multisample anti-aliasing (MSAA). Set to 0 to disable MSAA.      | 8             |
-| `frameBufferType`  | The data type to use for the frame buffer.                                                        | HalfFloatType |
-| `renderPriority`   | The render priority of the effect composer.                                                       | 1             |
-| `camera`           | The camera to use for rendering. If not provided, the default camera from the store will be used. | undefined     |
-| `scene`            | The scene to render. If not provided, the default scene from the store will be used.              | undefined     |
+| Property             | Description                                                                                                                                                | Default Value |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `enabled`            | Whether the effect composer is enabled.                                                                                                                    | true          |
+| `depthBuffer`        | Whether to use a depth buffer.                                                                                                                             | undefined     |
+| `enableNormalPass`   | Whether to enable the normal pass. This is only used for SSGI currently.                                                                                   | undefined     |
+| `stencilBuffer`      | Whether to use a stencil buffer.                                                                                                                           | undefined     |
+| `autoClear`          | Whether to automatically clear the output buffer before rendering.                                                                                         | true          |
+| `resolutionScale`    | A scaling factor for the resolution of the effect composer.                                                                                                | undefined     |
+| `multisampling`      | The number of samples to use for multisample anti-aliasing (MSAA). Set to 0 to disable MSAA.                                                               | 8             |
+| `frameBufferType`    | The data type to use for the frame buffer.                                                                                                                 | HalfFloatType |
+| `renderPriority`     | The render priority of the effect composer.                                                                                                                | 1             |
+| `camera`             | The camera to use for rendering. If not provided, the default camera from the store will be used.                                                          | undefined     |
+| `scene`              | The scene to render. If not provided, the default scene from the store will be used.                                                                       | undefined     |
+| `autoRenderToScreen` | Whether the last pass automatically renders to screen. Set to `false` when rendering offscreen or managing `renderToScreen` manually.                      | true          |
+| `mergeMode`          | How contiguous effects are merged into `EffectPass` instances (`'auto'`, `'all'`, or `'none'`). `'all'` merges unconditionally and may throw on conflicts. | `'auto'`      |
+| `renderPass`         | Optional factory `(scene, camera) => Pass` to supply a custom initial render pass instead of the default `RenderPass`.                                     | undefined     |
+
+## NgtpEffectGroup
+
+Groups child effects into dedicated passes whose `enabled` state can be toggled at runtime without recompiling shaders or rebuilding composer passes.
+
+### Usage
+
+```html
+<ngtp-effect-composer>
+	<ngtp-effect-group [enabled]="effectsEnabled()">
+		<ngtp-bloom [options]="{ luminanceThreshold: 0.9, intensity: 0.5 }" />
+		<ngtp-vignette [options]="{ darkness: 0.5 }" />
+	</ngtp-effect-group>
+</ngtp-effect-composer>
+```
+
+| Input     | Description                                                          | Default Value |
+| --------- | -------------------------------------------------------------------- | ------------- |
+| `enabled` | Whether the passes produced by this group are enabled for rendering. | true          |
 
 ## Effects
 
