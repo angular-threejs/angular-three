@@ -48,9 +48,9 @@ module.exports = [
 				{
 					ignoredDependencies: [
 						'@analogjs/vite-plugin-angular',
-						'@angular/common',
+						'@angular/platform-browser-dynamic',
+						// workspace package uses 0.0.0-replace until nx release
 						'angular-three',
-						'ngxtension',
 						'tslib',
 						'vite',
 						'vite-tsconfig-paths',

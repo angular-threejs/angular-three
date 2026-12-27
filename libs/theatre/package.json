@@ -23,10 +23,12 @@
 	],
 	"license": "MIT",
 	"peerDependencies": {
-		"@angular/common": ">=22.3.2 <23.0.0",
 		"@angular/core": ">=22.3.2 <23.0.0",
 		"@theatre/core": ">=0.7.0 <0.8.0",
 		"@theatre/studio": ">=0.7.0 <0.8.0",
+		"angular-three": ">=5.0.0 <6.0.0",
+		"angular-three-soba": ">=5.0.0 <6.0.0",
+		"ngxtension": ">=3.0.0",
 		"three": ">=0.157.0 <0.188.0"
 	},
 	"dependencies": {

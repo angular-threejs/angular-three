@@ -1,6 +1,6 @@
 {
 	"$schema": "https://angular-threejs.github.io/schemas/compat-matrix.schema.json",
-	"updatedAt": "2026-01-06T15:28:27.198Z",
+	"updatedAt": "2026-12-27T05:42:18.542Z",
 	"description": "Compatibility matrix for angular-three ecosystem packages",
 	"combined": [
 		{
@@ -48,10 +48,10 @@
 					"peerDependencies": {
 						"@monogrid/gainmap-js": ">=3.0.0 <4.0.0",
 						"@pmndrs/vanilla": ">=1.24.0 <2.0.0",
-						"camera-controls": ">=2.8.0 <3.0.0",
-						"hls.js": ">=1.5.0",
+						"angular-three": ">=5.0.0 <6.0.0",
+						"camera-controls": ">=2.8.0 <4.0.0",
 						"maath": ">=0.10.0 <0.11.0",
-						"meshline": ">=3.1.0 <4.0.0",
+						"ngxtension": ">=3.0.0",
 						"stats-gl": ">=2.0.0",
 						"three-custom-shader-material": ">=5.5.0 <6.5.0",
 						"three-mesh-bvh": ">=0.5.0 <0.11.0",
@@ -81,7 +81,17 @@
 			"displayName": "Cannon",
 			"entries": [
 				{
-					"version": ">=4.0.0",
+					"version": ">=5.0.1 <6.0.0",
+					"peerDependencies": {
+						"@pmndrs/cannon-worker-api": ">=2.0.0 <3.0.0",
+						"angular-three": ">=5.0.0 <6.0.0",
+						"cannon-es": ">=0.20.0 <0.21.0",
+						"cannon-es-debugger": ">=1.0.0 <2.0.0",
+						"ngxtension": ">=3.0.0"
+					}
+				},
+				{
+					"version": ">=4.0.0 <5.0.1",
 					"peerDependencies": {
 						"@pmndrs/cannon-worker-api": ">=2.0.0 <3.0.0",
 						"cannon-es": ">=0.20.0 <0.21.0",
@@ -97,6 +107,8 @@
 					"version": ">=5.0.1 <6.0.0",
 					"peerDependencies": {
 						"@dimforge/rapier3d-compat": ">=0.14.0 <0.22.0",
+						"angular-three": ">=5.0.0 <6.0.0",
+						"ngxtension": ">=3.0.0",
 						"three-stdlib": ">=2.0.0 <3.0.0"
 					}
 				},
@@ -118,7 +130,8 @@
 						"@dimforge/rapier3d-compat": ">=0.14.0 <0.22.0",
 						"angular-three": ">=5.0.0 <6.0.0",
 						"angular-three-rapier": ">=5.0.0 <6.0.0",
-						"angular-three-soba": ">=5.0.0 <6.0.0"
+						"angular-three-soba": ">=5.0.0 <6.0.0",
+						"ngxtension": ">=3.0.0"
 					}
 				},
 				{
@@ -144,7 +157,18 @@
 			"displayName": "Postprocessing",
 			"entries": [
 				{
-					"version": ">=4.0.0",
+					"version": ">=5.0.1 <6.0.0",
+					"peerDependencies": {
+						"angular-three": ">=5.0.0 <6.0.0",
+						"maath": ">=0.10.0 <0.11.0",
+						"n8ao": ">=1.9.4 <3.0.0",
+						"ngxtension": ">=3.0.0",
+						"postprocessing": ">=6.0.0 <7.0.0",
+						"three-stdlib": ">=2.0.0 <3.0.0"
+					}
+				},
+				{
+					"version": ">=4.0.0 <5.0.1",
 					"peerDependencies": {
 						"maath": ">=0.10.0 <0.11.0",
 						"n8ao": ">=1.9.4 <2.0.0",
@@ -158,7 +182,17 @@
 			"displayName": "Theatre",
 			"entries": [
 				{
-					"version": ">=4.0.0",
+					"version": ">=5.0.1 <6.0.0",
+					"peerDependencies": {
+						"@theatre/core": ">=0.7.0 <0.8.0",
+						"@theatre/studio": ">=0.7.0 <0.8.0",
+						"angular-three": ">=5.0.0 <6.0.0",
+						"angular-three-soba": ">=5.0.0 <6.0.0",
+						"ngxtension": ">=3.0.0"
+					}
+				},
+				{
+					"version": ">=4.0.0 <5.0.1",
 					"peerDependencies": {
 						"@theatre/core": ">=0.7.0 <0.8.0",
 						"@theatre/studio": ">=0.7.0 <0.8.0"
@@ -170,7 +204,15 @@
 			"displayName": "Tweakpane",
 			"entries": [
 				{
-					"version": ">=4.0.0",
+					"version": ">=5.0.1 <6.0.0",
+					"peerDependencies": {
+						"@tweakpane/core": ">=2.0.0 <3.0.0",
+						"ngxtension": ">=3.0.0",
+						"tweakpane": ">=4.0.0 <5.0.0"
+					}
+				},
+				{
+					"version": ">=4.0.0 <5.0.1",
 					"peerDependencies": {
 						"@tweakpane/core": ">=2.0.0 <3.0.0",
 						"tweakpane": ">=4.0.0 <5.0.0"

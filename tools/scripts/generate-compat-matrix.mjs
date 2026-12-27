@@ -63,7 +63,7 @@ const CONFIG = {
 	},
 
 	// Common peer deps to exclude from per-package display
-	commonPeerDeps: ['@angular/common', '@angular/core', 'three'],
+	commonPeerDeps: ['@angular/common', '@angular/core', 'rxjs', 'three'],
 };
 
 // ============================================================================
@@ -79,6 +79,33 @@ function getMinVersion(range) {
 	if (!range) return null;
 	const min = semver.minVersion(range);
 	return min ? min.version : null;
+}
+
+/**
+ * Detect unversioned placeholder or invalid semver versions (e.g. "0.0.0-replace")
+ * Note: semver.valid('0.0.0-replace') is truthy, so prerelease must be checked explicitly.
+ * @param {string} version
+ * @returns {boolean}
+ */
+function isPlaceholderVersion(version) {
+	if (!version || version === '0.0.0-replace' || !semver.valid(version)) {
+		return true;
+	}
+	const prerelease = semver.prerelease(version);
+	return Boolean(prerelease?.includes('replace'));
+}
+
+/**
+ * Guard against stamping placeholder/invalid versions into new matrix entries
+ * @param {string} version
+ * @param {string} context
+ */
+function assertReleaseVersion(version, context) {
+	if (isPlaceholderVersion(version)) {
+		throw new Error(
+			`Cannot create compatibility matrix entry for ${context} with placeholder/invalid version "${version}". Stamp release versions before running generate-compat on breaking changes or new packages.`,
+		);
+	}
 }
 
 /**
@@ -224,6 +251,7 @@ function processCombinedMatrix(existingMatrix, corePackage) {
 
 	// First run - no existing entries
 	if (combined.length === 0) {
+		assertReleaseVersion(currentVersion, 'combined (angular-three)');
 		console.log('  First run: Creating initial combined entry');
 		return [currentEntry];
 	}
@@ -255,6 +283,7 @@ function processCombinedMatrix(existingMatrix, corePackage) {
 	}
 
 	// Breaking changes detected - update old entry and prepend new one
+	assertReleaseVersion(currentVersion, 'combined (angular-three)');
 	console.log('  Breaking changes detected:');
 	for (const { key, oldRange, newRange } of breakingChanges) {
 		const newMin = getMinVersion(newRange);
@@ -299,6 +328,7 @@ function processPackagesMatrix(existingMatrix, distPackages) {
 
 		// First run for this package
 		if (existingEntries.length === 0) {
+			assertReleaseVersion(currentVersion, pkgConfig.name);
 			console.log(`  ${pkgConfig.displayName}: Creating initial entry`);
 			packages[pkgConfig.name] = {
 				displayName: pkgConfig.displayName,
@@ -325,6 +355,7 @@ function processPackagesMatrix(existingMatrix, distPackages) {
 		}
 
 		if (hasBreaking) {
+			assertReleaseVersion(currentVersion, pkgConfig.name);
 			// Update version range on old entry
 			const newMin = getMinVersion(currentEntry.version);
 			latestEntry.version = addUpperBound(latestEntry.version, newMin);

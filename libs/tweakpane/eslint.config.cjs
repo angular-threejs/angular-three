@@ -65,7 +65,19 @@ module.exports = [
 	{
 		files: ['**/*.json'],
 		rules: {
-			'@nx/dependency-checks': ['error'],
+			'@nx/dependency-checks': [
+				'error',
+				{
+					ignoredFiles: ['{projectRoot}/eslint.config.cjs'],
+					ignoredDependencies: [
+						'@analogjs/vite-plugin-angular',
+						'@angular/platform-browser-dynamic',
+						'tslib',
+						'vite',
+						'vite-tsconfig-paths',
+					],
+				},
+			],
 		},
 		languageOptions: {
 			parser: require('jsonc-eslint-parser'),

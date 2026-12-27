@@ -14,10 +14,8 @@ export class GenerateNGT {
 	args = false;
 
 	constructor(
-		// @ts-expect-error - type only import
-		private analyzedGLTF: import('@rosskevin/gltfjsx').AnalyzedGLTF,
-		// @ts-expect-error - type only import
-		private gltfjsxAPI: typeof import('@rosskevin/gltfjsx'),
+		private analyzedGLTF: import('@rosskevin/gltfjsx', { with: { 'resolution-mode': 'import' } }).AnalyzedGLTF,
+		private gltfjsxAPI: typeof import('@rosskevin/gltfjsx', { with: { 'resolution-mode': 'import' } }),
 		private options: GltfGeneratorSchema,
 	) {}
 

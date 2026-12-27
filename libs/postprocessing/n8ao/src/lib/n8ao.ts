@@ -10,7 +10,7 @@ import {
 	inject,
 	input,
 } from '@angular/core';
-import { applyProps, NgtArgs, pick } from 'angular-three';
+import { applyProps, NgtArgs } from 'angular-three';
 import { NgtpEffectComposer } from 'angular-three-postprocessing';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import * as THREE from 'three';
@@ -91,9 +91,10 @@ export interface NgtpN8AOOptions {
 
 	/**
 	 * Whether to use depth-aware upsampling when using half resolution.
+	 * @deprecated No-op in `n8ao` v2 (defaults to `true` internally in both v1 and v2).
 	 * @default true
 	 */
-	depthAwareUpsampling: boolean;
+	depthAwareUpsampling?: boolean;
 
 	/**
 	 * Whether to use screen-space radius instead of world-space.
@@ -169,7 +170,6 @@ const defaultOptions: NgtpN8AOOptions = {
 	logarithmicDepthBuffer: false,
 	screenSpaceRadius: false,
 	halfRes: false,
-	depthAwareUpsampling: true,
 	colorMultiply: true,
 	transparencyAware: false,
 	accumulate: false,
@@ -214,8 +214,6 @@ export class NgtpN8AO {
 	 */
 	options = input(defaultOptions, { transform: mergeInputs(defaultOptions) });
 
-	private quality = pick(this.options, 'quality');
-
 	private effectComposer = inject(NgtpEffectComposer);
 
 	/**
@@ -232,32 +230,26 @@ export class NgtpN8AO {
 			const n8aoEffect = this.effect();
 			if (!n8aoEffect) return;
 
-			const { quality: _, ...configurations } = this.options();
-			applyProps(n8aoEffect.configuration, configurations);
-		});
-
-		effect(() => {
-			this.setQualityEffect();
+			const { quality, ...configurations } = this.options();
+			if (quality) {
+				const {
+					aoSamples: _aoSamples,
+					denoiseSamples: _denoiseSamples,
+					denoiseRadius: _denoiseRadius,
+					denoiseIterations: _denoiseIterations,
+					...nonPresetConfigurations
+				} = configurations;
+				applyProps(n8aoEffect.configuration, nonPresetConfigurations);
+				const titleCaseQuality = quality.charAt(0).toUpperCase() + quality.slice(1);
+				n8aoEffect.setQualityMode(titleCaseQuality);
+			} else {
+				applyProps(n8aoEffect.configuration, configurations);
+			}
 		});
 
 		effect((onCleanup) => {
 			const effect = this.effect();
 			onCleanup(() => effect.dispose());
 		});
-	}
-
-	/**
-	 * Applies a quality preset to the effect.
-	 * Converts the quality string to title case and calls the effect's setQuality method.
-	 */
-	private setQualityEffect() {
-		const effect = this.effect();
-		if (!effect) return;
-
-		const quality = this.quality();
-		if (!quality) return;
-
-		const titleCaseQuality = quality.charAt(0).toUpperCase() + quality.slice(1);
-		effect.setQuality(titleCaseQuality);
 	}
 }

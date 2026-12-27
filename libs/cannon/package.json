@@ -23,11 +23,12 @@
 	],
 	"license": "MIT",
 	"peerDependencies": {
-		"@angular/common": ">=22.3.2 <23.0.0",
 		"@angular/core": ">=22.3.2 <23.0.0",
 		"@pmndrs/cannon-worker-api": "^2.0.0",
+		"angular-three": ">=5.0.0 <6.0.0",
 		"cannon-es": ">=0.20.0 <0.21.0",
 		"cannon-es-debugger": "^1.0.0",
+		"ngxtension": ">=3.0.0",
 		"three": ">=0.157.0 <0.188.0"
 	},
 	"peerDependenciesMeta": {

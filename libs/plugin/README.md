@@ -58,6 +58,7 @@ Available packages:
 
 - `angular-three-soba` - Utilities and abstractions
 - `angular-three-rapier` - Rapier physics engine
+- `angular-three-ecctrl` - Character controller for Rapier physics
 - `angular-three-postprocessing` - Post-processing effects
 - `angular-three-cannon` - Cannon.js physics engine
 - `angular-three-tweakpane` - Tweakpane UI controls
