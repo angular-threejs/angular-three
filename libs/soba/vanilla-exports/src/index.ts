@@ -20,6 +20,7 @@ import {
 	MeshWobbleMaterialParameters,
 	Outlines,
 	OutlinesProps,
+	type OutlinesType,
 	ProgressiveLightMap,
 	shaderMaterial,
 	SoftShadowMaterial,
@@ -30,6 +31,7 @@ import {
 	SpotLightMaterial,
 	SpriteAnimator,
 	SpriteAnimatorProps,
+	type SpriteAnimatorType,
 	Stars,
 	StarsProps,
 	Trail,
@@ -61,6 +63,12 @@ export type NgtCausticsProjectionMaterial = NgtThreeElement<Type<CausticsProject
  */
 export type NgtMeshPortalMaterial = NgtThreeElement<typeof MeshPortalMaterial>;
 
+/**
+ * Type definition for the MeshDiscardMaterial element in Angular Three templates.
+ * Used for discarding fragments so meshes do not render pixels.
+ */
+export type NgtMeshDiscardMaterial = NgtThreeElement<typeof MeshDiscardMaterial>;
+
 declare global {
 	interface HTMLElementTagNameMap {
 		/**
@@ -83,6 +91,10 @@ declare global {
 		 * @rawOptions resolution|blur|size|sdf|map
 		 */
 		'ngt-mesh-portal-material': NgtMeshPortalMaterial;
+		/**
+		 * @extends ngt-shader-material
+		 */
+		'ngt-mesh-discard-material': NgtMeshDiscardMaterial;
 	}
 }
 
@@ -121,4 +133,6 @@ export {
 	StarsProps,
 	Trail,
 	TrailProps,
+	type OutlinesType,
+	type SpriteAnimatorType,
 };
