@@ -287,6 +287,17 @@ const routes: Routes = [
 		},
 	},
 	{
+		path: 'vanilla-wrappers',
+		loadComponent: () => import('./vanilla-wrappers/vanilla-wrappers'),
+		data: {
+			credits: {
+				title: 'Soba Vanilla Wrappers',
+				link: 'https://github.com/angular-threejs/angular-three',
+				class: 'text-white',
+			},
+		},
+	},
+	{
 		path: '',
 		redirectTo: 'stars',
 		pathMatch: 'full',
