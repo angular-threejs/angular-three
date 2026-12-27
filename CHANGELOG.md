@@ -1,3 +1,13 @@
+## 5.2.0 (2026-12-27)
+
+### 🩹 Fixes
+
+- audit and align peer dependencies across packages ([#102](https://github.com/angular-threejs/angular-three/pull/102))
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+
 ## 5.1.1 (2026-12-23)
 
 ### 🩹 Fixes
