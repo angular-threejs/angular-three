@@ -212,4 +212,31 @@ describe('NgtpN8AO (real n8ao lifecycle & disposal)', () => {
 		fixture.destroy();
 		expect(consoleErrorSpy).not.toHaveBeenCalled();
 	});
+
+	it('resets needsFrame via firstFrame() on real n8ao@2.1.2 when re-enabled with accumulate: true', () => {
+		const fixture = TestBed.createComponent(NgtpN8AO);
+		fixture.componentRef.setInput('options', { accumulate: true });
+		fixture.detectChanges();
+
+		const pass = (fixture.componentInstance as unknown as { effect: () => N8AOPostPass }).effect() as N8AOPostPass & {
+			needsFrame: boolean;
+			firstFrame: () => void;
+		};
+		const firstFrameSpy = vi.spyOn(pass, 'firstFrame');
+
+		// Simulate rendered frames clearing needsFrame
+		pass.needsFrame = false;
+
+		fixture.componentRef.setInput('enabled', false);
+		fixture.detectChanges();
+		expect(firstFrameSpy).not.toHaveBeenCalled();
+		expect(pass.needsFrame).toBe(false);
+
+		fixture.componentRef.setInput('enabled', true);
+		fixture.detectChanges();
+		expect(firstFrameSpy).toHaveBeenCalledTimes(1);
+		expect(pass.needsFrame).toBe(true);
+
+		fixture.destroy();
+	});
 });

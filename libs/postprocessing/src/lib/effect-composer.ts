@@ -28,11 +28,14 @@ import * as THREE from 'three';
 import { Group } from 'three';
 import { isWebGL2Available } from 'three-stdlib';
 import {
+	EffectGroupSlot,
+	GeneratedEffectPass,
 	NgtpEffectComposerMergeMode,
 	PassEntry,
 	areNodeListsEqual,
 	orderedNodes,
 	partitionEffects,
+	registerComposerRebuildNotifier,
 } from './pass-utils';
 import { acquireAutoClearGuard, acquireToneMappingGuard, withPreservedAutoClear } from './renderer-guards';
 
@@ -151,6 +154,8 @@ const defaultOptions: NgtpEffectComposerOptions = {
 
 interface ComposerGeneration {
 	composer: EffectComposer;
+	initialRenderPass: Pass;
+	initialRenderPassNeedsDepthBlit: boolean;
 	normalPass: NormalPass | null;
 	downSamplingPass: DepthDownsamplingPass | null;
 	ownedBasePasses: Set<Pass>;
@@ -210,12 +215,12 @@ export class NgtpEffectComposer {
 	private enabled = pick(this.options, 'enabled');
 	private renderPriority = pick(this.options, 'renderPriority');
 	private autoRenderToScreen = pick(this.options, 'autoRenderToScreen');
-	private mergeMode = pick(this.options, 'mergeMode');
 	private renderPass = pick(this.options, 'renderPass');
 
 	private rebuildVersion = signal(0);
 	private activeComposerGenerations = new Set<ComposerGeneration>();
 	private activeTrailingCopyPass: CopyPass | null = null;
+	private evictedGroupSlots = new Set<EffectGroupSlot>();
 
 	/**
 	 * Whether auto-clear is enabled for this composer.
@@ -226,6 +231,11 @@ export class NgtpEffectComposer {
 	 * Resolution scale configured on this composer.
 	 */
 	resolutionScale = pick(this.options, 'resolutionScale');
+
+	/**
+	 * Strategy for merging contiguous effects into `EffectPass` instances.
+	 */
+	mergeMode = computed<NgtpEffectComposerMergeMode>(() => this.options().mergeMode ?? 'auto');
 
 	/**
 	 * Registry of toggleable borrowed passes (such as those created by `NgtpEffectGroup` or `NgtpN8AO`).
@@ -348,8 +358,14 @@ export class NgtpEffectComposer {
 			throw err;
 		}
 
+		const initialRenderPassNeedsDepthBlit = Boolean(
+			(initialRenderPass as unknown as { needsDepthBlit?: boolean }).needsDepthBlit,
+		);
+
 		const generation: ComposerGeneration = {
 			composer,
+			initialRenderPass,
+			initialRenderPassNeedsDepthBlit,
 			normalPass,
 			downSamplingPass,
 			ownedBasePasses,
@@ -370,8 +386,19 @@ export class NgtpEffectComposer {
 
 	/**
 	 * Signals the composer to reconcile its pass list on the next effect flush.
+	 * Any effect groups whose passes were evicted after an earlier initialization
+	 * failure are also scheduled to regenerate their passes.
 	 */
 	requestRebuild(): void {
+		if (this.evictedGroupSlots.size > 0) {
+			for (const slot of this.evictedGroupSlots) {
+				if (slot.needsRebuild) {
+					slot.needsRebuild = false;
+					slot.requestRebuild?.();
+				}
+			}
+			this.evictedGroupSlots.clear();
+		}
 		this.rebuildVersion.update((v) => v + 1);
 	}
 
@@ -401,29 +428,60 @@ export class NgtpEffectComposer {
 	}
 
 	private syncRenderToScreen(
-		composer: EffectComposer,
+		gen: ComposerGeneration,
 		trailingCopyPass: CopyPass | null,
 		autoRenderToScreen: boolean,
 	): void {
-		composer.autoRenderToScreen = autoRenderToScreen;
-		if (!autoRenderToScreen) return;
-
+		const {
+			composer,
+			initialRenderPass,
+			initialRenderPassNeedsDepthBlit,
+			normalPass,
+			downSamplingPass,
+			ownedBasePasses,
+		} = gen;
 		const passes = composer.passes;
+
+		const hasEnabledChildPass = passes.some(
+			(pass) => !ownedBasePasses.has(pass) && pass !== trailingCopyPass && pass.enabled,
+		);
+		if (normalPass) normalPass.enabled = hasEnabledChildPass;
+		if (downSamplingPass) downSamplingPass.enabled = hasEnabledChildPass;
+
+		const syncInitialDepthBlit = () => {
+			if (initialRenderPassNeedsDepthBlit) {
+				(initialRenderPass as unknown as { needsDepthBlit: boolean }).needsDepthBlit =
+					!initialRenderPass.renderToScreen;
+			}
+		};
+
+		composer.autoRenderToScreen = autoRenderToScreen;
+		if (!autoRenderToScreen) {
+			syncInitialDepthBlit();
+			return;
+		}
+
 		if (passes.length === 0) return;
+
+		const isAuxiliaryPass = (pass: Pass) => pass === normalPass || pass === downSamplingPass;
 
 		if (trailingCopyPass && passes[passes.length - 1] === trailingCopyPass) {
 			const terminalPass = passes.length > 1 ? passes[passes.length - 2] : null;
-			if (terminalPass?.enabled) {
+			if (terminalPass && !isAuxiliaryPass(terminalPass) && terminalPass.enabled) {
 				trailingCopyPass.enabled = false;
 				for (const pass of passes) {
 					pass.renderToScreen = pass === terminalPass;
 				}
 			} else {
-				trailingCopyPass.enabled = true;
+				const hasEnabledUpstreamPass = passes.some(
+					(pass) => pass !== trailingCopyPass && !isAuxiliaryPass(pass) && pass.enabled,
+				);
+				trailingCopyPass.enabled = hasEnabledUpstreamPass;
 				for (const pass of passes) {
-					pass.renderToScreen = pass === trailingCopyPass;
+					pass.renderToScreen = hasEnabledUpstreamPass && pass === trailingCopyPass;
 				}
 			}
+			syncInitialDepthBlit();
 			return;
 		}
 
@@ -433,23 +491,28 @@ export class NgtpEffectComposer {
 
 		let lastEnabledPass: Pass | null = null;
 		for (let i = passes.length - 1; i >= 0; i--) {
-			if (passes[i].enabled) {
-				lastEnabledPass = passes[i];
+			const pass = passes[i];
+			if (pass.enabled && !isAuxiliaryPass(pass)) {
+				lastEnabledPass = pass;
 				break;
 			}
 		}
 
-		if (lastEnabledPass) {
-			for (const pass of passes) {
-				pass.renderToScreen = pass === lastEnabledPass;
-			}
+		for (const pass of passes) {
+			pass.renderToScreen = pass === lastEnabledPass;
 		}
+		syncInitialDepthBlit();
 	}
 
 	constructor() {
 		extend({ Group });
 
+		registerComposerRebuildNotifier(this, () => {
+			this.rebuildVersion.update((v) => v + 1);
+		});
+
 		this.destroyRef.onDestroy(() => {
+			this.evictedGroupSlots.clear();
 			for (const gen of [...this.activeComposerGenerations]) {
 				this.disposeGeneration(gen);
 			}
@@ -482,14 +545,15 @@ export class NgtpEffectComposer {
 		});
 
 		effect((onCleanup) => {
-			const [{ composer, normalPass, downSamplingPass }, camera, children, mergeMode, autoRenderToScreen] = [
+			const [gen, camera, children, mergeMode, autoRenderToScreen] = [
 				this.composerData(),
 				this.camera(),
 				this.orderedChildren(),
-				this.mergeMode() ?? 'auto',
+				this.mergeMode(),
 				this.autoRenderToScreen() ?? true,
 				this.rebuildVersion(),
 			];
+			const { composer, normalPass, downSamplingPass } = gen;
 
 			const prevAutoRenderToScreen = composer.autoRenderToScreen;
 			composer.autoRenderToScreen = autoRenderToScreen;
@@ -544,6 +608,7 @@ export class NgtpEffectComposer {
 
 			onCleanup(rollbackAndCleanup);
 
+			let failedEntry: PassEntry | null = null;
 			try {
 				for (const entry of entries) {
 					if (autoRenderToScreen && this.groupPasses.has(entry.pass)) {
@@ -553,7 +618,9 @@ export class NgtpEffectComposer {
 					if (!entry.owned) {
 						addedBorrowedPasses.add(entry.pass);
 					}
+					failedEntry = entry;
 					composer.addPass(entry.pass);
+					failedEntry = null;
 				}
 
 				if (entries.length > 0 && this.groupPasses.has(entries[entries.length - 1].pass) && autoRenderToScreen) {
@@ -563,17 +630,16 @@ export class NgtpEffectComposer {
 				}
 
 				this.activeTrailingCopyPass = trailingCopyPass;
-
-				if (entries.length > 0) {
-					if (normalPass) normalPass.enabled = true;
-					if (downSamplingPass) downSamplingPass.enabled = true;
-				} else {
-					if (normalPass) normalPass.enabled = false;
-					if (downSamplingPass) downSamplingPass.enabled = false;
-				}
-
-				this.syncRenderToScreen(composer, trailingCopyPass, autoRenderToScreen);
+				this.syncRenderToScreen(gen, trailingCopyPass, autoRenderToScreen);
+				this.store.snapshot.invalidate();
 			} catch (err) {
+				if (failedEntry?.groupSlot && failedEntry.pass instanceof GeneratedEffectPass) {
+					const failedPass = failedEntry.pass;
+					failedEntry.groupSlot.passes = failedEntry.groupSlot.passes.filter((pass) => pass !== failedPass);
+					failedEntry.groupSlot.needsRebuild = true;
+					this.evictedGroupSlots.add(failedEntry.groupSlot);
+					failedPass.dispose();
+				}
 				rollbackAndCleanup();
 				throw err;
 			}
@@ -593,19 +659,19 @@ export class NgtpEffectComposer {
 
 		beforeRender(
 			({ delta }) => {
-				const [composer, { enabled, autoClear, stencilBuffer, autoRenderToScreen }, gl] = [
-					this.effectComposer(),
+				const [gen, { enabled, autoClear, stencilBuffer, autoRenderToScreen }, gl] = [
+					this.composerData(),
 					this.options(),
 					this.store.snapshot.gl,
 				];
 
 				if (enabled) {
-					this.syncRenderToScreen(composer, this.activeTrailingCopyPass, autoRenderToScreen ?? true);
+					this.syncRenderToScreen(gen, this.activeTrailingCopyPass, autoRenderToScreen ?? true);
 					const currentAutoClear = gl.autoClear;
 					gl.autoClear = autoClear;
 					try {
 						if (stencilBuffer && !autoClear) gl.clearStencil();
-						composer.render(delta);
+						gen.composer.render(delta);
 					} finally {
 						gl.autoClear = currentAutoClear;
 					}

@@ -16,6 +16,7 @@ export type NgtpEffectComposerMergeMode = 'auto' | 'all' | 'none';
 export interface PassEntry {
 	pass: Pass;
 	owned: boolean;
+	groupSlot?: EffectGroupSlot;
 }
 
 /**
@@ -24,7 +25,11 @@ export interface PassEntry {
  * instances are never disposed when a pass is rebuilt or removed.
  */
 export class GeneratedEffectPass extends EffectPass {
+	private disposed = false;
+
 	override dispose(): void {
+		if (this.disposed) return;
+		this.disposed = true;
 		this.setEffects([]);
 		super.dispose();
 	}
@@ -36,6 +41,23 @@ export class GeneratedEffectPass extends EffectPass {
  */
 export class EffectGroupSlot {
 	passes: readonly Pass[] = [];
+	needsRebuild = false;
+	requestRebuild: (() => void) | null = null;
+}
+
+const composerRebuildNotifiers = new WeakMap<object, () => void>();
+
+export function registerComposerRebuildNotifier(composer: object, notify: () => void): void {
+	composerRebuildNotifiers.set(composer, notify);
+}
+
+export function notifyComposerPassesChanged(composer: object): void {
+	const notify = composerRebuildNotifiers.get(composer);
+	if (notify) {
+		notify();
+	} else {
+		(composer as { requestRebuild?: () => void }).requestRebuild?.();
+	}
 }
 
 export function isEffectGroupSlot(node: unknown): node is EffectGroupSlot {
@@ -73,7 +95,7 @@ export function partitionEffects(
 			if (isEffectGroupSlot(child)) {
 				flush();
 				for (const pass of child.passes) {
-					entries.push({ pass, owned: false });
+					entries.push({ pass, owned: false, groupSlot: child });
 				}
 			} else if (child instanceof Pass) {
 				flush();

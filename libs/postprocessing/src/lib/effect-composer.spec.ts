@@ -1381,5 +1381,154 @@ describe('NgtpEffectComposer', () => {
 			expect(groupPass?.renderToScreen).toBe(false);
 			expect(newComposer.passes[0].renderToScreen).toBe(false);
 		});
+
+		it('excludes auxiliary normalPass and downSamplingPass from screen output when standalone child passes are disabled and syncs needsDepthBlit', async () => {
+			const standalonePass = new BorrowedUserPass();
+			standalonePass.enabled = false;
+
+			@Component({
+				template: `
+					<ngtp-effect-composer
+						#composer
+						[options]="{ enableNormalPass: true, resolutionScale: 0.5, autoRenderToScreen: autoRenderToScreen() }"
+					>
+						<ngt-primitive *args="[standalonePass]" />
+					</ngtp-effect-composer>
+				`,
+				imports: [NgtpEffectComposer, NgtArgs],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class HostScene {
+				autoRenderToScreen = signal(true);
+				standalonePass = standalonePass;
+				composer = viewChild.required<NgtpEffectComposer>('composer');
+			}
+
+			const { fixture, sceneGraphComponentRef, advance } = createPostprocessingTestBed(HostScene);
+
+			const host = sceneGraphComponentRef.instance;
+			const composerComp = host.composer();
+			const composer = composerComp.effectComposer();
+			const renderPass = composer.passes[0] as Pass & { needsDepthBlit?: boolean };
+			const normalPass = composerComp.normalPass();
+			const downSamplingPass = composerComp.downSamplingPass();
+
+			expect(normalPass).not.toBeNull();
+			expect(downSamplingPass).not.toBeNull();
+
+			// With only a disabled standalone child pass, auxiliary passes must stay disabled and never render to screen
+			expect(normalPass?.enabled).toBe(false);
+			expect(downSamplingPass?.enabled).toBe(false);
+			expect(normalPass?.renderToScreen).toBe(false);
+			expect(downSamplingPass?.renderToScreen).toBe(false);
+			expect(standalonePass.renderToScreen).toBe(false);
+			expect(renderPass.renderToScreen).toBe(true);
+			expect(renderPass.needsDepthBlit).toBe(false);
+
+			// Switching directly to offscreen (autoRenderToScreen: false) from disabled-child state restores needsDepthBlit false -> true
+			host.autoRenderToScreen.set(false);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(normalPass?.enabled).toBe(false);
+			expect(downSamplingPass?.enabled).toBe(false);
+			expect(renderPass.renderToScreen).toBe(false);
+			expect(renderPass.needsDepthBlit).toBe(true);
+
+			// Re-enabling standalone pass while offscreen keeps auxiliary passes enabled
+			standalonePass.enabled = true;
+			const renderSpy = vi.spyOn(composer, 'render').mockImplementation(() => undefined);
+			await advance(1, 0.016);
+
+			expect(renderSpy).toHaveBeenCalled();
+			expect(normalPass?.enabled).toBe(true);
+			expect(downSamplingPass?.enabled).toBe(true);
+			expect(renderPass.renderToScreen).toBe(false);
+			expect(renderPass.needsDepthBlit).toBe(true);
+
+			// Switching back to autoRenderToScreen: true routes screen output to the enabled standalone pass
+			host.autoRenderToScreen.set(true);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(normalPass?.enabled).toBe(true);
+			expect(downSamplingPass?.enabled).toBe(true);
+			expect(normalPass?.renderToScreen).toBe(false);
+			expect(downSamplingPass?.renderToScreen).toBe(false);
+			expect(renderPass.renderToScreen).toBe(false);
+			expect(renderPass.needsDepthBlit).toBe(true);
+			expect(standalonePass.renderToScreen).toBe(true);
+
+			// Disabling all passes including renderPass under autoRenderToScreen: true clears all renderToScreen flags
+			standalonePass.enabled = false;
+			renderPass.enabled = false;
+			await advance(1, 0.016);
+
+			for (const pass of composer.passes) {
+				expect(pass.renderToScreen).toBe(false);
+			}
+			expect(normalPass?.enabled).toBe(false);
+			expect(downSamplingPass?.enabled).toBe(false);
+
+			standalonePass.dispose();
+		});
+
+		it('disables trailing CopyPass and clears renderToScreen when all upstream passes including renderPass are disabled', async () => {
+			@Component({
+				template: `
+					<ngtp-effect-composer #composer>
+						<ngtp-effect-group [enabled]="groupEnabled()">
+							<ngtp-vignette />
+						</ngtp-effect-group>
+					</ngtp-effect-composer>
+				`,
+				imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpVignette],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class HostScene {
+				groupEnabled = signal(false);
+				composer = viewChild.required<NgtpEffectComposer>('composer');
+			}
+
+			const { fixture, sceneGraphComponentRef, advance } = createPostprocessingTestBed(HostScene);
+
+			const host = sceneGraphComponentRef.instance;
+			const composer = host.composer().effectComposer();
+			const renderPass = composer.passes[0];
+			const trailingCopyPass = composer.passes[composer.passes.length - 1] as CopyPass;
+			expect(trailingCopyPass).toBeInstanceOf(CopyPass);
+
+			// With renderPass enabled and terminal group disabled, trailingCopyPass stays enabled as fallback
+			expect(trailingCopyPass.enabled).toBe(true);
+			expect(trailingCopyPass.renderToScreen).toBe(true);
+
+			// Disabling renderPass too leaves zero enabled upstream passes -> trailingCopyPass must disable and clear renderToScreen
+			renderPass.enabled = false;
+			vi.spyOn(composer, 'render').mockImplementation(() => undefined);
+			await advance(1, 0.016);
+
+			expect(trailingCopyPass.enabled).toBe(false);
+			for (const pass of composer.passes) {
+				expect(pass.renderToScreen).toBe(false);
+			}
+
+			// Re-enabling renderPass restores trailingCopyPass fallback; re-enabling group hands screen output back to group pass
+			renderPass.enabled = true;
+			await advance(1, 0.016);
+			expect(trailingCopyPass.enabled).toBe(true);
+			expect(trailingCopyPass.renderToScreen).toBe(true);
+
+			host.groupEnabled.set(true);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+			await advance(1, 0.016);
+
+			const groupPass = composer.passes[composer.passes.length - 2];
+			expect(trailingCopyPass.enabled).toBe(false);
+			expect(trailingCopyPass.renderToScreen).toBe(false);
+			expect(groupPass.renderToScreen).toBe(true);
+		});
 	});
 });

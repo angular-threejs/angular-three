@@ -14,12 +14,14 @@ interface MockN8AOPostPassInstance {
 	configuration: Record<string, unknown>;
 	setQualityMode: ReturnType<typeof vi.fn>;
 	dispose: ReturnType<typeof vi.fn>;
+	firstFrame?: ReturnType<typeof vi.fn>;
 }
 
 const mockState = vi.hoisted(() => ({
 	instances: [] as MockN8AOPostPassInstance[],
 	createConfiguration: (): Record<string, unknown> => ({}),
 	onSetQualityMode: null as ((instance: MockN8AOPostPassInstance, mode: string) => void) | null,
+	includeFirstFrame: true,
 }));
 
 vi.mock('angular-three-postprocessing', () => ({
@@ -34,12 +36,16 @@ vi.mock('n8ao', () => {
 			mockState.onSetQualityMode?.(this, mode);
 		});
 		dispose = vi.fn();
+		firstFrame?: ReturnType<typeof vi.fn>;
 
 		constructor(
 			public scene: THREE.Scene,
 			public camera: THREE.Camera,
 		) {
 			this.configuration = mockState.createConfiguration();
+			if (mockState.includeFirstFrame) {
+				this.firstFrame = vi.fn();
+			}
 			mockState.instances.push(this);
 		}
 	}
@@ -55,6 +61,7 @@ describe('NgtpN8AO', () => {
 		mockState.instances.length = 0;
 		mockState.createConfiguration = () => ({});
 		mockState.onSetQualityMode = null;
+		mockState.includeFirstFrame = true;
 		groupPasses = new WeakSet<object>();
 		invalidateSpy = vi.fn();
 
@@ -483,5 +490,56 @@ describe('NgtpN8AO', () => {
 		expect(writes.findIndex(([k, v]) => k === 'denoiseIterations' && v === 1)).toBeGreaterThan(neuralOffIdx);
 		expect(writes.findIndex(([k, v]) => k === 'aoSamples' && v === 2)).toBeGreaterThan(neuralOffIdx);
 		expect(writes.findIndex(([k, v]) => k === 'denoiseSamples' && v === 32)).toBeGreaterThan(neuralOffIdx);
+	});
+
+	it('calls firstFrame() only when enabled transitions false -> true and stays v1-safe when absent', () => {
+		// 1) Initial mount with enabled=true: firstFrame() not called on mount or true->false; called on false->true
+		const fixture = TestBed.createComponent(NgtpN8AO);
+		fixture.detectChanges();
+
+		const instance = mockState.instances[0];
+		expect(instance.firstFrame).toBeDefined();
+		expect(instance.firstFrame).not.toHaveBeenCalled();
+
+		fixture.componentRef.setInput('enabled', false);
+		fixture.detectChanges();
+		expect(instance.firstFrame).not.toHaveBeenCalled();
+
+		fixture.componentRef.setInput('enabled', true);
+		fixture.detectChanges();
+		expect(instance.firstFrame).toHaveBeenCalledTimes(1);
+
+		fixture.destroy();
+
+		// 2) Initial mount with enabled=false, then enabled=true: calls firstFrame() once
+		const disabledFirstFixture = TestBed.createComponent(NgtpN8AO);
+		disabledFirstFixture.componentRef.setInput('enabled', false);
+		disabledFirstFixture.detectChanges();
+
+		const disabledFirstInstance = mockState.instances[1];
+		expect(disabledFirstInstance.firstFrame).not.toHaveBeenCalled();
+
+		disabledFirstFixture.componentRef.setInput('enabled', true);
+		disabledFirstFixture.detectChanges();
+		expect(disabledFirstInstance.firstFrame).toHaveBeenCalledTimes(1);
+
+		disabledFirstFixture.destroy();
+
+		// 3) v1 pass without firstFrame(): re-enabling does not throw
+		mockState.includeFirstFrame = false;
+		const v1Fixture = TestBed.createComponent(NgtpN8AO);
+		v1Fixture.componentRef.setInput('enabled', false);
+		v1Fixture.detectChanges();
+
+		const v1Instance = mockState.instances[2];
+		expect(v1Instance.firstFrame).toBeUndefined();
+
+		expect(() => {
+			v1Fixture.componentRef.setInput('enabled', true);
+			v1Fixture.detectChanges();
+		}).not.toThrow();
+		expect(v1Instance.enabled).toBe(true);
+
+		v1Fixture.destroy();
 	});
 });

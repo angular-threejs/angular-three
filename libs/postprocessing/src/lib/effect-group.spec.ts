@@ -1,12 +1,13 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CopyPass, Effect, EffectPass, Pass } from 'postprocessing';
+import { BlendFunction, CopyPass, Effect, EffectPass, Pass } from 'postprocessing';
 import { vi } from 'vitest';
 import { NgtpN8AO } from '../../n8ao/src/lib/n8ao';
-import { NgtpEffectComposer } from './effect-composer';
+import { NgtpEffectComposer, NgtpEffectComposerMergeMode } from './effect-composer';
 import { NgtpEffectGroup } from './effect-group';
 import { NgtpBloom } from './effects/bloom';
 import { NgtpChromaticAberration } from './effects/chromatic-abberation';
+import { NgtpGlitch } from './effects/glitch';
 import { NgtpNoise } from './effects/noise';
 import { NgtpTiltShift2 } from './effects/tilt-shift-2';
 import { NgtpVignette } from './effects/vignette';
@@ -508,5 +509,294 @@ describe('NgtpEffectGroup', () => {
 		expect(addPassSpy).not.toHaveBeenCalledWith(initialInnerPass);
 		expect(composer.passes).not.toContain(initialInnerPass);
 		expect(composer.passes.filter((p): p is EffectPass => p instanceof EffectPass)).toEqual(outerPasses);
+	});
+
+	it('respects parent composer mergeMode reactively and repartitions passes without disposing child effects', () => {
+		@Component({
+			template: `
+				<ngtp-effect-composer #composer [options]="{ mergeMode: mergeMode() }">
+					<ngtp-effect-group [enabled]="enabled()">
+						<ngtp-bloom #bloom />
+						<ngtp-noise #noise />
+						<ngtp-vignette #vignette />
+					</ngtp-effect-group>
+				</ngtp-effect-composer>
+			`,
+			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpBloom, NgtpNoise, NgtpVignette],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+			changeDetection: ChangeDetectionStrategy.OnPush,
+		})
+		class HostScene {
+			mergeMode = signal<NgtpEffectComposerMergeMode>('none');
+			enabled = signal(true);
+			composer = viewChild.required<NgtpEffectComposer>('composer');
+			bloom = viewChild.required<NgtpBloom>('bloom');
+			noise = viewChild.required<NgtpNoise>('noise');
+			vignette = viewChild.required<NgtpVignette>('vignette');
+		}
+
+		const { fixture, sceneGraphComponentRef, store } = createPostprocessingTestBed(HostScene);
+
+		const host = sceneGraphComponentRef.instance;
+		const composerComp = host.composer();
+		const composer = composerComp.effectComposer();
+
+		const bloomEffect = host.bloom().effectRef()?.nativeElement;
+		const noiseEffect = host.noise().effectRef()?.nativeElement;
+		const vignetteEffect = host.vignette().effectRef()?.nativeElement;
+		expect(bloomEffect).toBeDefined();
+		expect(noiseEffect).toBeDefined();
+		expect(vignetteEffect).toBeDefined();
+		if (!bloomEffect || !noiseEffect || !vignetteEffect) return;
+
+		// Initial mergeMode: 'none' -> 3 separate EffectPasses inside the group
+		const initialGroupPasses = composer.passes.filter(
+			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
+		);
+		expect(initialGroupPasses).toHaveLength(3);
+		expect(getPassEffects(initialGroupPasses[0])).toEqual([bloomEffect]);
+		expect(getPassEffects(initialGroupPasses[1])).toEqual([noiseEffect]);
+		expect(getPassEffects(initialGroupPasses[2])).toEqual([vignetteEffect]);
+
+		const bloomDispose = vi.spyOn(bloomEffect, 'dispose');
+		const noiseDispose = vi.spyOn(noiseEffect, 'dispose');
+		const vignetteDispose = vi.spyOn(vignetteEffect, 'dispose');
+		const initialPassDisposes = initialGroupPasses.map((p) => vi.spyOn(p, 'dispose'));
+		const invalidateSpy = vi.spyOn(store.snapshot, 'invalidate');
+
+		// Dynamically switch mergeMode: 'none' -> 'auto' -> merges into 1 EffectPass
+		host.mergeMode.set('auto');
+		fixture.detectChanges();
+		TestBed.flushEffects();
+
+		const autoGroupPasses = composer.passes.filter(
+			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
+		);
+		expect(autoGroupPasses).toHaveLength(1);
+		expect(getPassEffects(autoGroupPasses[0])).toEqual([bloomEffect, noiseEffect, vignetteEffect]);
+		for (const spy of initialPassDisposes) {
+			expect(spy).toHaveBeenCalledTimes(1);
+		}
+		expect(bloomDispose).not.toHaveBeenCalled();
+		expect(noiseDispose).not.toHaveBeenCalled();
+		expect(vignetteDispose).not.toHaveBeenCalled();
+		expect(invalidateSpy).toHaveBeenCalled();
+
+		// Dynamically switch mergeMode: 'auto' -> 'all' -> 1 EffectPass
+		const autoPassDispose = vi.spyOn(autoGroupPasses[0], 'dispose');
+		host.mergeMode.set('all');
+		fixture.detectChanges();
+		TestBed.flushEffects();
+
+		const allGroupPasses = composer.passes.filter(
+			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
+		);
+		expect(allGroupPasses).toHaveLength(1);
+		expect(getPassEffects(allGroupPasses[0])).toEqual([bloomEffect, noiseEffect, vignetteEffect]);
+		expect(autoPassDispose).toHaveBeenCalledTimes(1);
+		expect(bloomDispose).not.toHaveBeenCalled();
+		expect(noiseDispose).not.toHaveBeenCalled();
+		expect(vignetteDispose).not.toHaveBeenCalled();
+
+		// Switch back to 'none' while disabled -> 3 disabled passes
+		host.enabled.set(false);
+		host.mergeMode.set('none');
+		fixture.detectChanges();
+		TestBed.flushEffects();
+
+		const splitAgainPasses = composer.passes.filter(
+			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
+		);
+		expect(splitAgainPasses).toHaveLength(3);
+		expect(splitAgainPasses.every((p) => p.enabled === false)).toBe(true);
+	});
+
+	it('distinguishes mergeMode auto vs all inside a group for mainUv + convolution effects and recovers cleanly', () => {
+		@Component({
+			template: `
+				<ngtp-effect-composer #composer [options]="{ mergeMode: mergeMode() }">
+					<ngtp-effect-group>
+						<ngtp-glitch #glitch />
+						<ngtp-tilt-shift2 #tiltShift />
+					</ngtp-effect-group>
+				</ngtp-effect-composer>
+			`,
+			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpGlitch, NgtpTiltShift2],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+			changeDetection: ChangeDetectionStrategy.OnPush,
+		})
+		class SplitHostScene {
+			mergeMode = signal<NgtpEffectComposerMergeMode>('auto');
+			composer = viewChild.required<NgtpEffectComposer>('composer');
+			glitch = viewChild.required<NgtpGlitch>('glitch');
+			tiltShift = viewChild.required<NgtpTiltShift2>('tiltShift');
+		}
+
+		const { fixture, sceneGraphComponentRef } = createPostprocessingTestBed(SplitHostScene);
+		const host = sceneGraphComponentRef.instance;
+		const composerComp = host.composer();
+		const composer = composerComp.effectComposer();
+
+		const glitchEffect = host.glitch().effect();
+		const tiltShiftEffect = host.tiltShift().effectRef()?.nativeElement;
+		expect(glitchEffect).toBeDefined();
+		expect(tiltShiftEffect).toBeDefined();
+		if (!glitchEffect || !tiltShiftEffect) return;
+
+		// Under 'auto', mainUv (Glitch) + convolution (TiltShift2) splits into 2 passes
+		const autoPasses = composer.passes.filter(
+			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
+		);
+		expect(autoPasses).toHaveLength(2);
+		expect(getPassEffects(autoPasses[0])).toEqual([glitchEffect]);
+		expect(getPassEffects(autoPasses[1])).toEqual([tiltShiftEffect]);
+
+		const glitchDispose = vi.spyOn(glitchEffect, 'dispose');
+		const tiltShiftDispose = vi.spyOn(tiltShiftEffect, 'dispose');
+
+		// Under 'all', group merges them unconditionally into 1 pass (postprocessing rejects mainUv + convolution)
+		host.mergeMode.set('all');
+		expect(() => {
+			fixture.detectChanges();
+			TestBed.flushEffects();
+		}).toThrow(/incompatible with convolution/i);
+
+		// Failed group pass must have detached its effect change listeners (mutating blendMode must not throw)
+		expect(() => {
+			glitchEffect.blendMode.blendFunction = BlendFunction.ADD;
+			tiltShiftEffect.blendMode.blendFunction = BlendFunction.ADD;
+		}).not.toThrow();
+		expect(glitchDispose).not.toHaveBeenCalled();
+		expect(tiltShiftDispose).not.toHaveBeenCalled();
+
+		// Switching back to 'auto' recovers cleanly on the very first flush without re-throwing on the failed pass
+		host.mergeMode.set('auto');
+		expect(() => {
+			fixture.detectChanges();
+			TestBed.flushEffects();
+		}).not.toThrow();
+
+		const recoveredPasses = composer.passes.filter(
+			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
+		);
+		expect(recoveredPasses).toHaveLength(2);
+		expect(getPassEffects(recoveredPasses[0])).toEqual([glitchEffect]);
+		expect(getPassEffects(recoveredPasses[1])).toEqual([tiltShiftEffect]);
+	});
+
+	it('regenerates an evicted grouped pass after a transient one-shot initialize failure on explicit composer.requestRebuild()', () => {
+		@Component({
+			template: `
+				<ngtp-effect-composer #composer>
+					<ngtp-effect-group>
+						<ngtp-vignette #vignette />
+					</ngtp-effect-group>
+				</ngtp-effect-composer>
+			`,
+			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpVignette],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+			changeDetection: ChangeDetectionStrategy.OnPush,
+		})
+		class RetryHostScene {
+			composer = viewChild.required<NgtpEffectComposer>('composer');
+			vignette = viewChild.required<NgtpVignette>('vignette');
+		}
+
+		const { fixture, sceneGraphComponentRef } = createPostprocessingTestBed(RetryHostScene);
+		const host = sceneGraphComponentRef.instance;
+		const composerComp = host.composer();
+		const composer = composerComp.effectComposer();
+
+		const vignetteEffect = host.vignette().effectRef()?.nativeElement;
+		expect(vignetteEffect).toBeDefined();
+		if (!vignetteEffect) return;
+
+		const initialPass = composer.passes.find(
+			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
+		);
+		expect(initialPass).toBeDefined();
+		if (!initialPass) return;
+
+		const vignetteDispose = vi.spyOn(vignetteEffect, 'dispose');
+		const passDispose = vi.spyOn(initialPass, 'dispose');
+		const originalInitialize = vignetteEffect.initialize.bind(vignetteEffect);
+		vi.spyOn(vignetteEffect, 'initialize').mockImplementationOnce(() => {
+			throw new Error('transient init failure');
+		});
+
+		// First explicit rebuild hits transient failure -> failed pass is evicted and disposed without disposing child effect
+		composerComp.requestRebuild();
+		expect(() => {
+			fixture.detectChanges();
+			TestBed.flushEffects();
+		}).toThrow('transient init failure');
+
+		expect(passDispose).toHaveBeenCalledTimes(1);
+		expect(vignetteDispose).not.toHaveBeenCalled();
+
+		// Stale listener must not fire after eviction
+		expect(() => {
+			vignetteEffect.blendMode.blendFunction = BlendFunction.ADD;
+		}).not.toThrow();
+
+		// Restore normal initialization and call requestRebuild() with unchanged group inputs -> group regenerates pass cleanly
+		vi.spyOn(vignetteEffect, 'initialize').mockImplementation(originalInitialize);
+		composerComp.requestRebuild();
+		expect(() => {
+			fixture.detectChanges();
+			TestBed.flushEffects();
+		}).not.toThrow();
+
+		const retriedPasses = composer.passes.filter(
+			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
+		);
+		expect(retriedPasses).toHaveLength(1);
+		expect(retriedPasses[0]).not.toBe(initialPass);
+		expect(getPassEffects(retriedPasses[0])).toEqual([vignetteEffect]);
+		expect(vignetteDispose).not.toHaveBeenCalled();
+	});
+
+	it('allows a projected child to call composer.requestRebuild() in its constructor before view init without throwing NG0951', () => {
+		let constructorCalled = false;
+
+		@Component({
+			selector: 'early-rebuild-child',
+			template: '',
+			changeDetection: ChangeDetectionStrategy.OnPush,
+		})
+		class EarlyRebuildChild {
+			constructor() {
+				const composer = inject(NgtpEffectComposer);
+				composer.requestRebuild();
+				constructorCalled = true;
+			}
+		}
+
+		@Component({
+			template: `
+				<ngtp-effect-composer #composer>
+					<early-rebuild-child />
+					<ngtp-effect-group>
+						<ngtp-vignette #vignette />
+					</ngtp-effect-group>
+				</ngtp-effect-composer>
+			`,
+			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpVignette, EarlyRebuildChild],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+			changeDetection: ChangeDetectionStrategy.OnPush,
+		})
+		class EarlyRebuildHostScene {
+			composer = viewChild.required<NgtpEffectComposer>('composer');
+			vignette = viewChild.required<NgtpVignette>('vignette');
+		}
+
+		const { sceneGraphComponentRef } = createPostprocessingTestBed(EarlyRebuildHostScene);
+		expect(constructorCalled).toBe(true);
+
+		const host = sceneGraphComponentRef.instance;
+		const composer = host.composer().effectComposer();
+		const effectPasses = composer.passes.filter((p): p is EffectPass => p instanceof EffectPass);
+		expect(effectPasses).toHaveLength(1);
+		expect(getPassEffects(effectPasses[0])).toEqual([host.vignette().effectRef()?.nativeElement]);
 	});
 });

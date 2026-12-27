@@ -2,6 +2,7 @@ import {
 	CUSTOM_ELEMENTS_SCHEMA,
 	ChangeDetectionStrategy,
 	Component,
+	DestroyRef,
 	ElementRef,
 	Renderer2,
 	booleanAttribute,
@@ -10,6 +11,7 @@ import {
 	inject,
 	input,
 	isDevMode,
+	signal,
 	untracked,
 	viewChild,
 } from '@angular/core';
@@ -18,7 +20,14 @@ import { Effect, Pass } from 'postprocessing';
 import * as THREE from 'three';
 import { Group } from 'three';
 import { NgtpEffectComposer } from './effect-composer';
-import { EffectGroupSlot, areNodeListsEqual, isEffectGroupSlot, orderedNodes, partitionEffects } from './pass-utils';
+import {
+	EffectGroupSlot,
+	areNodeListsEqual,
+	isEffectGroupSlot,
+	notifyComposerPassesChanged,
+	orderedNodes,
+	partitionEffects,
+} from './pass-utils';
 
 /**
  * Groups postprocessing effects into one or more dedicated passes whose `enabled` state
@@ -60,6 +69,8 @@ export class NgtpEffectGroup {
 	private effectComposer = inject(NgtpEffectComposer);
 	private store = injectStore();
 	private renderer = inject(Renderer2);
+	private destroyRef = inject(DestroyRef);
+	private retryVersion = signal(0);
 
 	private orderedChildren = computed(
 		() => {
@@ -74,11 +85,21 @@ export class NgtpEffectGroup {
 	constructor() {
 		extend({ Group });
 
+		this.groupSlot.requestRebuild = () => {
+			this.retryVersion.update((v) => v + 1);
+		};
+		this.destroyRef.onDestroy(() => {
+			this.groupSlot.requestRebuild = null;
+			this.groupSlot.needsRebuild = false;
+		});
+
 		effect((onCleanup) => {
-			const [children, camera, scene] = [
+			const [children, camera, scene, mergeMode] = [
 				this.orderedChildren(),
 				this.effectComposer.camera(),
 				this.effectComposer.scene(),
+				this.effectComposer.mergeMode(),
+				this.retryVersion(),
 			];
 
 			if (isDevMode() && children.some((child) => child instanceof Pass || isEffectGroupSlot(child))) {
@@ -88,7 +109,7 @@ export class NgtpEffectGroup {
 			}
 
 			const effects = children.filter((child): child is Effect => child instanceof Effect);
-			const entries = partitionEffects(camera, effects, 'auto');
+			const entries = partitionEffects(camera, effects, mergeMode);
 			const enabled = untracked(this.enabled);
 
 			for (const entry of entries) {
@@ -99,11 +120,13 @@ export class NgtpEffectGroup {
 				this.effectComposer.groupPasses.add(entry.pass);
 			}
 
+			this.groupSlot.needsRebuild = false;
 			this.groupSlot.passes = entries.map((entry) => entry.pass);
-			this.effectComposer.requestRebuild();
+			notifyComposerPassesChanged(this.effectComposer);
 
 			onCleanup(() => {
 				this.groupSlot.passes = [];
+				this.groupSlot.needsRebuild = false;
 				const composer = untracked(this.effectComposer.effectComposer);
 				for (const entry of entries) {
 					composer?.removePass(entry.pass);
@@ -111,7 +134,7 @@ export class NgtpEffectGroup {
 						entry.pass.dispose();
 					}
 				}
-				this.effectComposer.requestRebuild();
+				notifyComposerPassesChanged(this.effectComposer);
 			});
 		});
 

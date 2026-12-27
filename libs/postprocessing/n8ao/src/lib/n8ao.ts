@@ -346,10 +346,19 @@ export class NgtpN8AO {
 	});
 
 	constructor() {
+		let prevEnabledPass: unknown = null;
+		let prevEnabled: boolean | null = null;
+
 		effect(() => {
 			const [n8aoEffect, enabled] = [this.effect(), this.enabled()];
 			if (!n8aoEffect) return;
+			const wasDisabledOnSamePass = prevEnabledPass === n8aoEffect && prevEnabled === false;
 			n8aoEffect.enabled = enabled;
+			if (enabled && wasDisabledOnSamePass && typeof n8aoEffect.firstFrame === 'function') {
+				n8aoEffect.firstFrame();
+			}
+			prevEnabledPass = n8aoEffect;
+			prevEnabled = enabled;
 			this.store.snapshot.invalidate();
 		});
 
