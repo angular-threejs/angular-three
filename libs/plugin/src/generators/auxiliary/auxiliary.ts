@@ -1,7 +1,67 @@
 import { addDependenciesToPackageJson, formatFiles, installPackagesTask, logger, readJson, Tree } from '@nx/devkit';
 import { prompt } from 'enquirer';
 import { addMetadataJson } from '../../utils';
-import { PEER_DEPENDENCIES } from '../../versions';
+import { AUX_SIBLING_DEPENDENCIES, PEER_DEPENDENCIES } from '../../versions';
+
+/**
+ * Resolves the full set of auxiliary Angular Three packages, their sibling Angular Three
+ * dependencies, and their third-party peer dependencies to add to a project.
+ *
+ * Existing entries in `installed` are never overwritten.
+ */
+export function resolveAuxPackages(
+	selected: string[],
+	installed: Record<string, string>,
+	ngtVersion: string,
+): {
+	packagesToAdd: Record<string, string>;
+	addedPackages: string[];
+	existingSiblings: Array<{ pkg: string; version: string }>;
+} {
+	const expanded = new Set<string>();
+
+	const visit = (pkg: string) => {
+		if (expanded.has(pkg)) return;
+		expanded.add(pkg);
+
+		for (const sibling of AUX_SIBLING_DEPENDENCIES[pkg] ?? []) {
+			visit(sibling);
+		}
+	};
+
+	for (const pkg of selected) {
+		visit(pkg);
+	}
+
+	const packagesToAdd: Record<string, string> = {};
+	const addedPackages: string[] = [];
+	const existingSiblings: Array<{ pkg: string; version: string }> = [];
+
+	for (const pkg of expanded) {
+		if (installed[pkg]) {
+			if (!selected.includes(pkg)) {
+				existingSiblings.push({ pkg, version: installed[pkg] });
+			}
+			continue;
+		}
+
+		packagesToAdd[pkg] = ngtVersion;
+		addedPackages.push(pkg);
+	}
+
+	for (const pkg of expanded) {
+		const peerDeps = PEER_DEPENDENCIES[pkg];
+		if (!peerDeps) continue;
+
+		for (const [depName, depVersion] of Object.entries(peerDeps)) {
+			if (!installed[depName] && !packagesToAdd[depName]) {
+				packagesToAdd[depName] = depVersion;
+			}
+		}
+	}
+
+	return { packagesToAdd, addedPackages, existingSiblings };
+}
 
 /**
  * Adds auxiliary Angular Three packages to an existing Angular Three project.
@@ -9,6 +69,7 @@ import { PEER_DEPENDENCIES } from '../../versions';
  * This generator allows you to add optional packages like:
  * - angular-three-soba: Utilities and abstractions for 3D scenes
  * - angular-three-rapier: Rapier physics engine integration
+ * - angular-three-ecctrl: Character controller for Rapier physics
  * - angular-three-postprocessing: Post-processing effects
  * - angular-three-cannon: Cannon.js physics engine integration
  * - angular-three-tweakpane: Tweakpane UI controls
@@ -45,36 +106,32 @@ export async function auxGenerator(tree: Tree) {
 		type: 'multiselect',
 		name: 'packages',
 		message: 'Which packages to add?',
-		choices: [
-			'angular-three-soba',
-			'angular-three-rapier',
-			'angular-three-postprocessing',
-			'angular-three-cannon',
-			'angular-three-tweakpane',
-			'angular-three-theatre',
-		],
+		choices: Object.keys(PEER_DEPENDENCIES),
 	});
 
-	const packagesToAdd: Record<string, string> = {};
+	const installed: Record<string, string> = {
+		...packageJson['devDependencies'],
+		...packageJson['dependencies'],
+	};
 
 	for (const pkg of packages) {
-		const exist = packageJson['dependencies']?.[pkg] || packageJson['devDependencies']?.[pkg];
-		if (exist) {
+		if (installed[pkg]) {
 			logger.warn(`[NGT] ${pkg} is already installed. Skipping`);
-			continue;
 		}
+	}
 
-		packagesToAdd[pkg] = ngtVersion;
+	const { packagesToAdd, addedPackages, existingSiblings } = resolveAuxPackages(packages, installed, ngtVersion);
 
-		if (PEER_DEPENDENCIES[pkg]) {
-			for (const depName in PEER_DEPENDENCIES[pkg]) {
-				packagesToAdd[depName] = PEER_DEPENDENCIES[pkg][depName];
-			}
+	for (const { pkg, version } of existingSiblings) {
+		if (version !== ngtVersion) {
+			logger.warn(
+				`[NGT] Existing sibling ${pkg}@${version} does not match angular-three@${ngtVersion}; verify major-version compatibility.`,
+			);
 		}
+	}
 
-		if (pkg === 'angular-three-soba') {
-			addMetadataJson(tree, 'angular-three-soba/metadata.json');
-		}
+	if (addedPackages.includes('angular-three-soba')) {
+		addMetadataJson(tree, 'angular-three-soba/metadata.json');
 	}
 
 	if (Object.keys(packagesToAdd).length === 0) {

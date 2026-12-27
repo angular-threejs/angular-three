@@ -70,8 +70,11 @@ export interface GltfGeneratorSchema {
  * @param gltfJsx - The gltfjsx library module
  * @returns Normalized options including paths, names, and configuration objects
  */
-// @ts-expect-error - type only import
-function normalizeOptions(tree: Tree, options: GltfGeneratorSchema, gltfJsx: typeof import('@rosskevin/gltfjsx')) {
+function normalizeOptions(
+	tree: Tree,
+	options: GltfGeneratorSchema,
+	gltfJsx: typeof import('@rosskevin/gltfjsx', { with: { 'resolution-mode': 'import' } }),
+) {
 	const { Log } = gltfJsx;
 
 	const { fileName, className } = names(options.className);

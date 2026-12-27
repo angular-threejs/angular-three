@@ -63,15 +63,15 @@ module.exports = [
 				{
 					ignoredDependencies: [
 						'@analogjs/vite-plugin-angular',
-						'@angular/common',
+						'@angular/platform-browser-dynamic',
 						'@storybook/angular',
+						// workspace package uses 0.0.0-replace until nx release
 						'angular-three',
-						'hls.js',
-						'meshline',
-						'ngxtension',
+						'storybook',
 						'tslib',
 						'vite',
 						'vite-tsconfig-paths',
+						'vitest-webgl-canvas-mock',
 					],
 				},
 			],

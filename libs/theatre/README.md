@@ -14,7 +14,7 @@ npm install angular-three-theatre @theatre/core @theatre/studio
 # pnpm add angular-three-theatre @theatre/core @theatre/studio
 ```
 
-> Make sure to already have `angular-three` installed
+> Make sure to already have `angular-three` and `angular-three-soba` installed (both are required peer dependencies).
 
 ## Usage
 

@@ -65,7 +65,22 @@ module.exports = [
 	{
 		files: ['**/*.json'],
 		rules: {
-			'@nx/dependency-checks': ['error'],
+			'@nx/dependency-checks': [
+				'error',
+				{
+					ignoredFiles: ['{projectRoot}/eslint.config.cjs'],
+					ignoredDependencies: [
+						'@analogjs/vite-plugin-angular',
+						'@angular/platform-browser-dynamic',
+						// workspace packages use 0.0.0-replace until nx release
+						'angular-three',
+						'angular-three-soba',
+						'tslib',
+						'vite',
+						'vite-tsconfig-paths',
+					],
+				},
+			],
 		},
 		languageOptions: {
 			parser: require('jsonc-eslint-parser'),

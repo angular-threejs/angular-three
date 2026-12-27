@@ -50,7 +50,20 @@ module.exports = [
 	{
 		files: ['**/*.json'],
 		rules: {
-			'@nx/dependency-checks': 'error',
+			'@nx/dependency-checks': [
+				'error',
+				{
+					ignoredDependencies: [
+						'@analogjs/vite-plugin-angular',
+						'@angular/platform-browser-dynamic',
+						// workspace package uses 0.0.0-replace until nx release
+						'angular-three',
+						'tslib',
+						'vite',
+						'vite-tsconfig-paths',
+					],
+				},
+			],
 		},
 		languageOptions: {
 			parser: require('jsonc-eslint-parser'),

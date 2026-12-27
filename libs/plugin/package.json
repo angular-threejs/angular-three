@@ -19,23 +19,28 @@
 		}
 	},
 	"dependencies": {
-		"@nx/devkit": "^21.0.0",
-		"@rosskevin/gltfjsx": "^7.0.0",
-		"node-three-gltf": "^2.0.0",
-		"nx": "^21.0.0",
-		"ts-morph": "^25.0.0",
-		"tslib": "^2.3.0"
+		"@nx/devkit": "^24.1.1",
+		"@rosskevin/gltfjsx": "^8.0.2",
+		"enquirer": "^2.4.1",
+		"node-three-gltf": "^2.1.0",
+		"ts-morph": "^27.0.2",
+		"tslib": "^2.7.0"
+	},
+	"peerDependencies": {
+		"nx": ">=23 <=25"
 	},
 	"generators": "./generators.json",
 	"schematics": "./generators.json",
 	"nx-migrations": {
 		"migrations": "./migrations.json",
 		"packageGroup": [
+			"angular-three",
 			"angular-three-plugin",
 			"angular-three-soba",
 			"angular-three-postprocessing",
 			"angular-three-cannon",
 			"angular-three-rapier",
+			"angular-three-ecctrl",
 			"angular-three-tweakpane",
 			"angular-three-theatre"
 		]
@@ -43,11 +48,13 @@
 	"ng-update": {
 		"migrations": "./migrations.json",
 		"packageGroup": [
+			"angular-three",
 			"angular-three-plugin",
 			"angular-three-soba",
 			"angular-three-postprocessing",
 			"angular-three-cannon",
 			"angular-three-rapier",
+			"angular-three-ecctrl",
 			"angular-three-tweakpane",
 			"angular-three-theatre"
 		]
