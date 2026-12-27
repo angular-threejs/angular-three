@@ -20,6 +20,7 @@ const calcForceByType = {
 
 const _position = new THREE.Vector3();
 const _vector3 = new THREE.Vector3();
+const _worldPosition = new THREE.Vector3();
 
 /**
  * Applies attractor force to a rigid body based on its distance from the attractor.
@@ -59,7 +60,7 @@ export function applyAttractorForceOnRigidBody(
 	const rbPosition = rigidBody.translation();
 	_position.set(rbPosition.x, rbPosition.y, rbPosition.z);
 
-	const worldPosition = object.getWorldPosition(new THREE.Vector3());
+	const worldPosition = object.getWorldPosition(_worldPosition);
 
 	const distance: number = worldPosition.distanceTo(_position);
 

@@ -2,8 +2,9 @@ import { Quaternion as RapierQuaternion, Vector3 as RapierVector3 } from '@dimfo
 import { is, NgtEuler, NgtQuaternion, NgtVector3 } from 'angular-three';
 import * as THREE from 'three';
 import { mergeVertices } from 'three-stdlib';
-import { _matrix4, _position, _quaternion, _rotation, _scale } from './shared';
-import { NgtrColliderOptions, NgtrColliderShape, NgtrRigidBodyAutoCollider, NgtrRigidBodyOptions } from './types';
+import { isMeshColliderObject, resolveColliderOptions } from './internal';
+import { _matrix4, _position, _quaternion, _rotation } from './shared';
+import { NgtrColliderShape, NgtrRigidBodyAutoCollider, NgtrRigidBodyOptions } from './types';
 
 /**
  * Creates a proxy that will create a singleton instance of the given class
@@ -39,6 +40,8 @@ export const createSingletonProxy = <
 	reset: () => void;
 	/** Sets the singleton to a specific instance */
 	set: (newInstance: SingletonClass) => void;
+	/** Returns the current singleton instance without triggering lazy creation */
+	peek: () => SingletonClass | undefined;
 } => {
 	let instance: SingletonClass | undefined;
 
@@ -67,10 +70,12 @@ export const createSingletonProxy = <
 		instance = newInstance;
 	};
 
+	const peek = () => instance;
+
 	/**
-	 * Return the proxy and a reset function
+	 * Return the proxy and control functions
 	 */
-	return { proxy, reset, set };
+	return { proxy, reset, set, peek };
 };
 
 /**
@@ -130,12 +135,14 @@ export function quaternionToRapierQuaternion(v: NgtQuaternion) {
 	return new RapierQuaternion(v.x, v.y, v.z, v.w);
 }
 
-function isChildOfMeshCollider(child: THREE.Mesh) {
-	let flag = false;
-	child.traverseAncestors((a) => {
-		if (a.userData['ngtRapierType'] === 'MeshCollider') flag = true;
-	});
-	return flag;
+function isChildOfMeshCollider(child: THREE.Mesh, root: THREE.Object3D) {
+	if (child === root) return false;
+	let parent = child.parent;
+	while (parent && parent !== root) {
+		if (isMeshColliderObject(parent)) return true;
+		parent = parent.parent;
+	}
+	return false;
 }
 
 const autoColliderMap = {
@@ -168,7 +175,7 @@ function getColliderArgsFromGeometry(
 
 			return {
 				args: [radius],
-				offset: boundingSphere!.center,
+				offset: boundingSphere!.center.clone(),
 			};
 		}
 
@@ -196,6 +203,62 @@ function getColliderArgsFromGeometry(
 	return { args: [], offset: new THREE.Vector3() };
 }
 
+export interface NgtrColliderGeometryEntry {
+	args: unknown[];
+	shape: NgtrColliderShape;
+	rotation: NgtEuler;
+	position: NgtVector3;
+	scale: NgtVector3;
+}
+
+export function createColliderGeometryEntries(
+	object: THREE.Object3D,
+	colliders: Exclude<NgtrRigidBodyAutoCollider, false> | undefined,
+	includeInvisible?: boolean,
+	ignoreMeshColliders = true,
+): NgtrColliderGeometryEntry[] {
+	void ignoreMeshColliders;
+	const entries: NgtrColliderGeometryEntry[] = [];
+	object.updateWorldMatrix(true, false);
+	const invertedParentMatrixWorld = object.matrixWorld.clone().invert();
+	const relativeScale = new THREE.Vector3();
+	const colliderType = colliders || 'cuboid';
+
+	const colliderFromChild = (child: THREE.Object3D) => {
+		if (is.three<THREE.Mesh>(child, 'isMesh')) {
+			if (isChildOfMeshCollider(child, object)) return;
+
+			const shape = autoColliderMap[colliderType] as NgtrColliderShape;
+			child.updateWorldMatrix(true, false);
+			_matrix4
+				.copy(child.matrixWorld)
+				.premultiply(invertedParentMatrixWorld)
+				.decompose(_position, _rotation, relativeScale);
+
+			const rotationEuler = new THREE.Euler().setFromQuaternion(_rotation, 'XYZ');
+
+			const { args, offset } = getColliderArgsFromGeometry(child.geometry, colliderType);
+			offset.multiply(relativeScale).applyQuaternion(_rotation).add(_position);
+
+			entries.push({
+				args,
+				shape,
+				rotation: [rotationEuler.x, rotationEuler.y, rotationEuler.z],
+				position: [offset.x, offset.y, offset.z],
+				scale: [relativeScale.x, relativeScale.y, relativeScale.z],
+			});
+		}
+	};
+
+	if (includeInvisible) {
+		object.traverse(colliderFromChild);
+	} else {
+		object.traverseVisible(colliderFromChild);
+	}
+
+	return entries;
+}
+
 /**
  * Creates collider options by traversing child meshes of an object and generating
  * appropriate collider configurations based on their geometries.
@@ -216,55 +279,13 @@ export function createColliderOptions(
 	options: NgtrRigidBodyOptions,
 	ignoreMeshColliders = true,
 ) {
-	const childColliderOptions: {
-		colliderOptions: NgtrColliderOptions;
-		args: unknown[];
-		shape: NgtrColliderShape;
-		rotation: NgtEuler;
-		position: NgtVector3;
-		scale: NgtVector3;
-	}[] = [];
-	object.updateWorldMatrix(true, false);
-	const invertedParentMatrixWorld = object.matrixWorld.clone().invert();
+	if (options.colliders === false) return [];
 
-	const colliderFromChild = (child: THREE.Object3D) => {
-		if (is.three<THREE.Mesh>(child, 'isMesh')) {
-			if (ignoreMeshColliders && isChildOfMeshCollider(child)) return;
-
-			const worldScale = child.getWorldScale(_scale);
-			const shape = autoColliderMap[options.colliders || 'cuboid'] as NgtrColliderShape;
-			child.updateWorldMatrix(true, false);
-			_matrix4
-				.copy(child.matrixWorld)
-				.premultiply(invertedParentMatrixWorld)
-				.decompose(_position, _rotation, _scale);
-
-			const rotationEuler = new THREE.Euler().setFromQuaternion(_rotation, 'XYZ');
-
-			const { args, offset } = getColliderArgsFromGeometry(child.geometry, options.colliders || 'cuboid');
-			const { mass, linearDamping, angularDamping, canSleep, ccd, gravityScale, softCcdPrediction, ...rest } =
-				options;
-
-			childColliderOptions.push({
-				colliderOptions: rest,
-				args,
-				shape,
-				rotation: [rotationEuler.x, rotationEuler.y, rotationEuler.z],
-				position: [
-					_position.x + offset.x * worldScale.x,
-					_position.y + offset.y * worldScale.y,
-					_position.z + offset.z * worldScale.z,
-				],
-				scale: [worldScale.x, worldScale.y, worldScale.z],
-			});
-		}
-	};
-
-	if (options.includeInvisible) {
-		object.traverse(colliderFromChild);
-	} else {
-		object.traverseVisible(colliderFromChild);
-	}
-
-	return childColliderOptions;
+	const colliderOptions = resolveColliderOptions(undefined, options, { stripParentMass: true });
+	return createColliderGeometryEntries(object, options.colliders, options.includeInvisible, ignoreMeshColliders).map(
+		(entry) => ({
+			...entry,
+			colliderOptions: { ...colliderOptions },
+		}),
+	);
 }

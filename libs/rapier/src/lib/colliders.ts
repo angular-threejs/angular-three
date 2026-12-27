@@ -384,7 +384,7 @@ export class NgtrConvexMeshCollider {
  *
  * @example
  * ```html
- * <ngt-object3D [roundConvexHullCollider]="[vertices, indices, 0.05]" />
+ * <ngt-object3D [roundConvexHullCollider]="[vertices, 0.1]" />
  * ```
  */
 @Directive({
