@@ -9,6 +9,9 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 export default defineConfig(({ mode }) => {
 	return {
 		plugins: [angular(), tsconfigPaths()],
+		resolve: {
+			mainFields: ['module', 'main'],
+		},
 		test: {
 			globals: true,
 			environment: 'jsdom',
@@ -16,6 +19,11 @@ export default defineConfig(({ mode }) => {
 			include: ['**/*.spec.ts'],
 			reporters: ['default'],
 			passWithNoTests: true,
+			server: {
+				deps: {
+					inline: ['maath'],
+				},
+			},
 		},
 		define: {
 			'import.meta.vitest': mode !== 'production',

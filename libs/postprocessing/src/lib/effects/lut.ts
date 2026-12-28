@@ -27,27 +27,24 @@ export interface LUTOptions {
 }
 
 /**
- * Angular component that applies a LUT (Look-Up Table) color grading effect.
- *
- * LUTs are used for color grading in film and photography. This effect applies
- * a 3D LUT texture to transform the colors of the rendered scene.
+ * Angular component that applies a 3D LUT (Look-Up Table) color grading effect.
  *
  * @example
  * ```typescript
- * // In component
+ * // in component
  * lutTexture = injectLoader(() => LUTCubeLoader, () => 'path/to/lut.cube');
  * ```
  *
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-lut [options]="{ lut: lutTexture() }" />
+ *     <ngtp-lut [options]="{ lut: lutTexture() }" />
  * </ngtp-effect-composer>
  * ```
  */
 @Component({
 	selector: 'ngtp-lut',
 	template: `
-		<ngt-primitive *args="[effect()]" [dispose]="null" />
+		<ngt-primitive *args="[effect()]" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],

@@ -1,10 +1,15 @@
+import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { getInstanceState } from 'angular-three';
 import { NgtTestBed } from 'angular-three/testing';
 import { BlendFunction, BrightnessContrastEffect, EffectPass } from 'postprocessing';
+import * as THREE from 'three';
 import { vi } from 'vitest';
 import { NgtpEffect } from './effect';
+import { NgtpEffectComposer } from './effect-composer';
 import { NgtpBrightnessContrast } from './effects/brightness-contrast';
 import { NgtpNoise } from './effects/noise';
+import { createPostprocessingTestBed } from './test-utils';
 
 describe('effect blend mode', () => {
 	afterEach(() => vi.restoreAllMocks());
@@ -62,5 +67,46 @@ describe('effect blend mode', () => {
 		expect(replacement.blendMode.opacity.value).toBe(0.4);
 		expect(getInstanceState(store.snapshot.scene)!.nonObjects()).toContain(replacement);
 		expect(getInstanceState(store.snapshot.scene)!.nonObjects()).not.toContain(effect);
+	});
+});
+
+describe('NgtpEffect camera resolution', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	it('inherits custom camera from parent NgtpEffectComposer and falls back to store camera when cleared', () => {
+		const customCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+
+		@Component({
+			template: `
+				<ngtp-effect-composer [options]="{ camera: camera() }">
+					<ngtp-noise #noise />
+				</ngtp-effect-composer>
+			`,
+			imports: [NgtpEffectComposer, NgtpNoise],
+			schemas: [CUSTOM_ELEMENTS_SCHEMA],
+			changeDetection: ChangeDetectionStrategy.OnPush,
+		})
+		class HostScene {
+			camera = signal<THREE.Camera | undefined>(customCamera);
+			noiseEffect = viewChild.required('noise', { read: NgtpEffect });
+		}
+
+		const { fixture, sceneGraphComponentRef, store } = createPostprocessingTestBed(HostScene);
+
+		const host = sceneGraphComponentRef.instance;
+		expect(host.noiseEffect().camera()).toBe(customCamera);
+
+		host.camera.set(undefined);
+		fixture.detectChanges();
+		TestBed.flushEffects();
+
+		expect(host.noiseEffect().camera()).toBe(store.snapshot.camera);
+	});
+
+	it('falls back to store.camera() when mounted outside NgtpEffectComposer', () => {
+		const { sceneGraphComponentRef, store } = createPostprocessingTestBed(NgtpNoise);
+		const hostEffect = sceneGraphComponentRef.injector.get(NgtpEffect);
+
+		expect(hostEffect.camera()).toBe(store.snapshot.camera);
 	});
 });

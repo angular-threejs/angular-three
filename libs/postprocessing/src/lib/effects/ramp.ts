@@ -114,8 +114,6 @@ export class RampEffect extends Effect {
 
 export type RampEffectOptions = Partial<NonNullable<ConstructorParameters<typeof RampEffect>[0]>>;
 
-extend({ RampEffect });
-
 @Component({
 	selector: 'ngtp-ramp',
 	template: `
@@ -135,4 +133,8 @@ export class NgtpRamp {
 	protected hostEffect = inject(NgtpEffect, { host: true });
 
 	effectRef = viewChild<ElementRef<RampEffect>>('effect');
+
+	constructor() {
+		extend({ RampEffect });
+	}
 }

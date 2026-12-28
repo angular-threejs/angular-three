@@ -79,16 +79,12 @@ const TiltShiftShader = {
 /**
  * A custom tilt-shift effect with line-based focus control.
  *
- * This effect provides a different approach to tilt-shift compared to
- * the standard TiltShiftEffect, allowing you to define a focus line
- * between two screen-space points.
- *
  * @example
  * ```typescript
  * const effect = new TiltShift2Effect({
- *   blur: 0.2,
- *   start: [0.5, 0.3],
- *   end: [0.5, 0.7]
+ *     blur: 0.2,
+ *     start: [0.5, 0.3],
+ *     end: [0.5, 0.7],
  * });
  * ```
  */
@@ -135,19 +131,13 @@ export class TiltShift2Effect extends Effect {
  */
 export type TiltShift2EffectOptions = Partial<NonNullable<ConstructorParameters<typeof TiltShift2Effect>[0]>>;
 
-extend({ TiltShift2Effect });
-
 /**
- * Angular component that applies an alternative tilt-shift effect.
- *
- * This effect uses a line-based focus system where you define start and
- * end points in screen space. The area between these points stays in focus
- * while the rest of the image is blurred.
+ * Angular component that applies an alternative line-based tilt-shift effect.
  *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-tilt-shift2 [options]="{ blur: 0.2, start: [0.5, 0.3], end: [0.5, 0.7] }" />
+ *     <ngtp-tilt-shift2 [options]="{ blur: 0.2, start: [0.5, 0.3], end: [0.5, 0.7] }" />
  * </ngtp-effect-composer>
  * ```
  *
@@ -174,8 +164,11 @@ export class NgtpTiltShift2 {
 	 */
 	options = input({} as Omit<TiltShift2EffectOptions, 'blendFunction'>);
 
-	/** Reference to the host NgtpEffect directive */
 	protected hostEffect = inject(NgtpEffect, { host: true });
 
 	effectRef = viewChild<ElementRef<TiltShift2Effect>>('effect');
+
+	constructor() {
+		extend({ TiltShift2Effect });
+	}
 }
