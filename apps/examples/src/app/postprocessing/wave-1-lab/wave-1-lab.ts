@@ -59,7 +59,7 @@ import { type ComposerTelemetry, SceneGraph } from './scene';
 					<tweakpane-checkbox label="Bloom + Vignette" [(value)]="gradeGroupEnabled" />
 				</tweakpane-folder>
 
-				<tweakpane-folder title="ShockWave" [expanded]="false">
+				<tweakpane-folder title="ShockWave">
 					<tweakpane-number label="Speed" [(value)]="speed" [params]="speedParams" />
 					<tweakpane-number label="Max Radius" [(value)]="maxRadius" [params]="maxRadiusParams" />
 					<tweakpane-number label="Wave Size" [(value)]="waveSize" [params]="waveSizeParams" />
@@ -114,32 +114,32 @@ export default class PostprocessingWave1Lab {
 	protected readonly camera = { position: [0, 6.5, 11] as [number, number, number], fov: 52 };
 	protected readonly mergeModeOptions: NgtpEffectComposerMergeMode[] = ['auto', 'all', 'none'];
 
-	protected mergeMode = signal<NgtpEffectComposerMergeMode>('auto');
-	protected enableNormalPass = signal(true);
-	protected mountGroups = signal(true);
-	protected telemetry = signal<ComposerTelemetry>({
+	protected readonly mergeMode = signal<NgtpEffectComposerMergeMode>('auto');
+	protected readonly enableNormalPass = signal(true);
+	protected readonly mountGroups = signal(true);
+	protected readonly telemetry = signal<ComposerTelemetry>({
 		mergeMode: 'auto',
 		activeEffectPasses: 2,
 		totalEffectPasses: 2,
 		normalPass: 'active',
 	});
 
-	protected fxGroupEnabled = signal(true);
-	protected gradeGroupEnabled = signal(true);
+	protected readonly fxGroupEnabled = signal(true);
+	protected readonly gradeGroupEnabled = signal(true);
 
-	protected speed = signal(1.25);
-	protected maxRadius = signal(1.0);
-	protected waveSize = signal(0.2);
-	protected amplitude = signal(0.05);
-	protected autoFire = signal(false);
-	protected explodeTrigger = signal(0);
+	protected readonly speed = signal(1.25);
+	protected readonly maxRadius = signal(1.0);
+	protected readonly waveSize = signal(0.2);
+	protected readonly amplitude = signal(0.05);
+	protected readonly autoFire = signal(false);
+	protected readonly explodeTrigger = signal(0);
 
-	protected followMouse = signal(false);
-	protected smoothTime = signal(0.4);
-	protected bloomIntensity = signal(0.8);
-	protected orbitOccluders = signal(false);
-	protected shutterX = signal(-2.8);
-	protected glassX = signal(2.8);
+	protected readonly followMouse = signal(false);
+	protected readonly smoothTime = signal(0.4);
+	protected readonly bloomIntensity = signal(0.8);
+	protected readonly orbitOccluders = signal(false);
+	protected readonly shutterX = signal(-2.8);
+	protected readonly glassX = signal(2.8);
 
 	protected readonly speedParams = { min: 0.1, max: 5, step: 0.05 };
 	protected readonly maxRadiusParams = { min: 0.1, max: 3, step: 0.05 };

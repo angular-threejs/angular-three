@@ -39,16 +39,11 @@ const FIELD = 7;
 const SPACING = 1.4;
 const BLOCK_COLORS = ['#ff5e5b', '#ffd23f', '#3bceac', '#0ead69', '#4d9de0'] as const;
 const SUN_POS: [number, number, number] = [0, 3.8, -9];
-const DIRECTIONAL_LIGHT_POS: [number, number, number] = [5, 10, 5];
-const FLOOR_ROTATION: [number, number, number] = [-Math.PI / 2, 0, 0];
-const INITIAL_SHUTTER_POS: [number, number, number] = [-2.8, 3.6, -4.5];
-const INITIAL_GLASS_POS: [number, number, number] = [2.8, 3.6, -4.5];
 const NO_OCCLUSION_USER_DATA = { lensflare: 'no-occlusion' };
 
 const noRaycast: THREE.Mesh['raycast'] = () => undefined;
 
 interface ArenaBlock {
-	id: number;
 	position: [number, number, number];
 	args: [number, number, number];
 	color: string;
@@ -68,14 +63,12 @@ function createArenaBlocks(): ArenaBlock[] {
 	const rand = createRandom(19);
 	const offset = (FIELD - 1) / 2;
 	const blocks: ArenaBlock[] = [];
-	let id = 0;
 
 	for (let row = 0; row < FIELD; row++) {
 		for (let col = 0; col < FIELD; col++) {
 			const height = 0.35 + rand() * 1.45;
 			const color = BLOCK_COLORS[Math.floor(rand() * BLOCK_COLORS.length)];
 			blocks.push({
-				id: id++,
 				position: [(col - offset) * SPACING, height / 2, (row - offset) * SPACING],
 				args: [0.9, height, 0.9],
 				color,
@@ -94,18 +87,18 @@ const ARENA_BLOCKS = createArenaBlocks();
 		<ngt-color *args="['#141720']" attach="background" />
 
 		<ngt-ambient-light [intensity]="0.4 * Math.PI" />
-		<ngt-directional-light [position]="directionalLightPos" [intensity]="0.9 * Math.PI" />
+		<ngt-directional-light [position]="[5, 10, 5]" [intensity]="0.9 * Math.PI" />
 
 		<ngts-orbit-controls [options]="orbitOptions" />
 
-		<ngt-mesh [rotation]="floorRotation" (click)="onSurfaceClick($event)">
+		<ngt-mesh [rotation.x]="-Math.PI / 2" (click)="onSurfaceClick($event)">
 			<ngt-plane-geometry *args="[40, 40]" />
 			<ngt-mesh-standard-material color="#1b1d24" [roughness]="0.85" [metalness]="0.1" />
 		</ngt-mesh>
 
 		<ngts-grid [options]="gridOptions" />
 
-		@for (block of blocks; track block.id) {
+		@for (block of blocks; track $index) {
 			<ngt-mesh [position]="block.position" (click)="onSurfaceClick($event)">
 				<ngt-box-geometry *args="block.args" />
 				<ngt-mesh-standard-material [color]="block.color" [roughness]="0.5" />
@@ -117,12 +110,12 @@ const ARENA_BLOCKS = createArenaBlocks();
 			<ngt-mesh-basic-material color="#fff2cc" [toneMapped]="false" />
 		</ngt-mesh>
 
-		<ngt-mesh #shutterMesh [position]="initialShutterPos">
+		<ngt-mesh #shutterMesh [position.y]="3.6" [position.z]="-4.5">
 			<ngt-box-geometry *args="[2.2, 7.2, 0.35]" />
 			<ngt-mesh-standard-material color="#242938" [roughness]="0.35" [metalness]="0.6" />
 		</ngt-mesh>
 
-		<ngt-mesh #glassMesh [position]="initialGlassPos">
+		<ngt-mesh #glassMesh [position.y]="3.6" [position.z]="-4.5">
 			<ngt-box-geometry *args="[2.4, 7.2, 0.25]" />
 			<ngt-mesh-physical-material
 				color="#a8e6ff"
@@ -183,10 +176,6 @@ export class SceneGraph {
 	protected readonly Math = Math;
 	protected readonly blocks = ARENA_BLOCKS;
 	protected readonly sunPos = SUN_POS;
-	protected readonly directionalLightPos = DIRECTIONAL_LIGHT_POS;
-	protected readonly floorRotation = FLOOR_ROTATION;
-	protected readonly initialShutterPos = INITIAL_SHUTTER_POS;
-	protected readonly initialGlassPos = INITIAL_GLASS_POS;
 	protected readonly noOcclusionUserData = NO_OCCLUSION_USER_DATA;
 
 	protected readonly orbitOptions = {
@@ -214,21 +203,21 @@ export class SceneGraph {
 		offset: 0.25,
 	};
 
-	protected pulseOrigin = signal<[number, number, number]>([0, 0, 0]);
+	protected readonly pulseOrigin = signal<[number, number, number]>([0, 0, 0]);
 
-	protected composerOptions = computed(() => ({
+	protected readonly composerOptions = computed(() => ({
 		mergeMode: this.mergeMode(),
 		enableNormalPass: this.enableNormalPass(),
 	}));
 
-	protected shockOptions = computed(() => ({
+	protected readonly shockOptions = computed(() => ({
 		speed: this.speed(),
 		maxRadius: this.maxRadius(),
 		waveSize: this.waveSize(),
 		amplitude: this.amplitude(),
 	}));
 
-	protected flareOptions = computed(() => ({
+	protected readonly flareOptions = computed(() => ({
 		position: SUN_POS,
 		followMouse: this.followMouse(),
 		smoothTime: this.smoothTime(),
@@ -237,7 +226,7 @@ export class SceneGraph {
 		haloScale: 0.5,
 	}));
 
-	protected bloomOptions = computed(() => ({
+	protected readonly bloomOptions = computed(() => ({
 		intensity: this.bloomIntensity(),
 		luminanceThreshold: 0.8,
 		mipmapBlur: true,
@@ -296,19 +285,6 @@ export class SceneGraph {
 				this.fireShockWave(this.randomEpicenter());
 			}, 2500);
 			onCleanup(() => clearInterval(intervalId));
-		});
-
-		effect(() => {
-			const orbit = this.orbitOccluders();
-			const sx = this.shutterX();
-			const gx = this.glassX();
-			if (orbit) return;
-
-			const shutter = this.shutterMeshRef()?.nativeElement;
-			const glass = this.glassMeshRef()?.nativeElement;
-			if (shutter) shutter.position.x = sx;
-			if (glass) glass.position.x = gx;
-			this.store.snapshot.invalidate();
 		});
 
 		beforeRender(({ delta }) => {

@@ -12,7 +12,7 @@ import { SceneGraph } from './scene';
 
 @Component({
 	template: `
-		<ngt-canvas [shadows]="true" [camera]="camera">
+		<ngt-canvas shadows [camera]="camera">
 			<app-scene-graph
 				*canvasContent
 				[torusGlow]="torusGlow()"

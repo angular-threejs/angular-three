@@ -80,14 +80,9 @@ const SCATTER_SHAPES: readonly ScatterShape[] = [
 		<ngt-color attach="background" *args="['#0c0c10']" />
 
 		<ngt-ambient-light [intensity]="0.35 * Math.PI" />
-		<ngt-directional-light
-			#directionalLight
-			[position]="[4, 6, 5]"
-			[intensity]="0.6 * Math.PI"
-			[castShadow]="true"
-		/>
+		<ngt-directional-light #directionalLight [position]="[4, 6, 5]" [intensity]="0.6 * Math.PI" castShadow />
 
-		<ngt-mesh [position]="[0, -2.6, 0]" [rotation]="[-Math.PI / 2, 0, 0]" [receiveShadow]="true">
+		<ngt-mesh [position.y]="-2.6" [rotation.x]="-Math.PI / 2" receiveShadow>
 			<ngt-circle-geometry *args="[8, 64]" />
 			<ngt-mesh-standard-material color="#17171c" [roughness]="0.9" />
 		</ngt-mesh>
@@ -96,8 +91,8 @@ const SCATTER_SHAPES: readonly ScatterShape[] = [
 			@let active = isShapeActive(shape.id);
 			<ngt-mesh
 				[position]="shape.position"
-				[castShadow]="true"
-				[receiveShadow]="true"
+				castShadow
+				receiveShadow
 				[select]="active"
 				(pointerover)="onPointerOver($event, shape.id)"
 				(pointerout)="onPointerOut($event, shape.id)"
@@ -125,35 +120,37 @@ const SCATTER_SHAPES: readonly ScatterShape[] = [
 			</ngt-mesh>
 		}
 
+		@let torusActive = torusGlow() || isShapeActive('torus');
 		<ngt-mesh
 			[position]="[-0.4, 0.3, 0]"
-			[castShadow]="true"
-			[receiveShadow]="true"
-			[select]="torusActive()"
+			castShadow
+			receiveShadow
+			[select]="torusActive"
 			(pointerover)="onPointerOver($event, 'torus')"
 			(pointerout)="onPointerOut($event, 'torus')"
 			(click)="onClick($event, 'torus')"
 		>
 			<ngt-torus-knot-geometry *args="[0.9, 0.28, 128, 32]" />
 			<ngt-mesh-standard-material
-				[color]="torusActive() ? '#ff5470' : '#6b4a52'"
+				[color]="torusActive ? '#ff5470' : '#6b4a52'"
 				[roughness]="0.25"
 				[metalness]="0.3"
 			/>
 		</ngt-mesh>
 
+		@let sphereActive = isShapeActive('sphere');
 		<ngt-mesh
 			[position]="[2.1, 0, 1.6]"
-			[castShadow]="true"
-			[receiveShadow]="true"
-			[select]="sphereActive()"
+			castShadow
+			receiveShadow
+			[select]="sphereActive"
 			(pointerover)="onPointerOver($event, 'sphere')"
 			(pointerout)="onPointerOut($event, 'sphere')"
 			(click)="onClick($event, 'sphere')"
 		>
 			<ngt-sphere-geometry *args="[0.85, 32, 32]" />
 			<ngt-mesh-standard-material
-				[color]="sphereActive() ? '#ffd23f' : '#8a8a8a'"
+				[color]="sphereActive ? '#ffd23f' : '#8a8a8a'"
 				[roughness]="0.3"
 				[metalness]="0.1"
 			/>
@@ -194,12 +191,6 @@ export class SceneGraph {
 		source: this.resetTrigger,
 		computation: () => new Set<string>(),
 	});
-
-	protected readonly torusActive = computed(
-		() => this.torusGlow() || this.hoveredId() === 'torus' || this.pinnedIds().has('torus'),
-	);
-
-	protected readonly sphereActive = computed(() => this.hoveredId() === 'sphere' || this.pinnedIds().has('sphere'));
 
 	protected isShapeActive(id: string): boolean {
 		return this.hoveredId() === id || this.pinnedIds().has(id);

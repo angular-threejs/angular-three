@@ -24,9 +24,14 @@ import { HORIZON, SUN_DIRECTION, Surroundings } from './surroundings';
 
 		<ngt-hemisphere-light *args="['#9db7e8', '#4a3b2a', hemisphereIntensity]" />
 
-		<ngt-directional-light [castShadow]="true" color="#ffb36b" [position]="sunPosition" [intensity]="sunIntensity">
-			<ngt-value [rawValue]="-0.0005" attach="shadow.bias" />
-			<ngt-vector2 *args="[2048, 2048]" attach="shadow.mapSize" />
+		<ngt-directional-light
+			castShadow
+			color="#ffb36b"
+			[position]="sunPosition"
+			[intensity]="sunIntensity"
+			[shadow.bias]="-0.0005"
+			[shadow.mapSize]="[2048, 2048]"
+		>
 			<ngt-orthographic-camera *args="[-22, 22, 22, -22, 20, 110]" attach="shadow.camera" />
 		</ngt-directional-light>
 
@@ -42,14 +47,12 @@ import { HORIZON, SUN_DIRECTION, Surroundings } from './surroundings';
 	imports: [NgtArgs, NgtsOrbitControls, NgtpEffectComposer, NgtpLUT, Surroundings, Island],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'experience-postprocessing-lut' },
 })
 export class SceneGraph {
 	grade = input<Grade>('Teal & orange');
 	opacity = input(1);
 	tetrahedral = input(true);
 
-	protected readonly Math = Math;
 	protected readonly horizon = HORIZON;
 	protected readonly hemisphereIntensity = 0.5 * Math.PI;
 	protected readonly sunIntensity = 2 * Math.PI;

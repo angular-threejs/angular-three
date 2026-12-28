@@ -3,10 +3,10 @@ import { NgtArgs } from 'angular-three';
 import { NgtsInstance, NgtsInstances } from 'angular-three-soba/performances';
 import * as THREE from 'three';
 
-export const BLOCK = 6;
-export const ROAD = 1.6;
-export const BLOCKS = 5;
-export const PITCH = BLOCK + ROAD;
+const BLOCK = 6;
+const ROAD = 1.6;
+const BLOCKS = 5;
+const PITCH = BLOCK + ROAD;
 export const CITY = BLOCKS * PITCH + ROAD;
 export const ROAD_CENTERS = Array.from({ length: BLOCKS + 1 }, (_, i) => (i - BLOCKS / 2) * PITCH);
 
@@ -20,7 +20,7 @@ export function createRandom(seed: number): () => number {
 	};
 }
 
-export interface TownBatchItem {
+interface TownBatchItem {
 	position: [number, number, number];
 	scale: [number, number, number];
 	rotation?: number;
@@ -240,7 +240,7 @@ function createTownData(): TownData {
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AppTownBatch {
+class AppTownBatch {
 	items = input.required<TownBatchItem[]>();
 	geometry = input.required<THREE.BufferGeometry>();
 	color = input('#ffffff');
@@ -251,12 +251,12 @@ export class AppTownBatch {
 @Component({
 	selector: 'app-tilt-shift-town',
 	template: `
-		<ngt-mesh [rotation]="[-Math.PI / 2, 0, 0]" receiveShadow>
+		<ngt-mesh [rotation.x]="-Math.PI / 2" receiveShadow>
 			<ngt-plane-geometry *args="[200, 200]" />
 			<ngt-mesh-standard-material color="#7fb24a" [roughness]="0.95" />
 		</ngt-mesh>
 
-		<ngt-mesh [position]="[0, 0.005, 0]" [rotation]="[-Math.PI / 2, 0, 0]" receiveShadow>
+		<ngt-mesh [position.y]="0.005" [rotation.x]="-Math.PI / 2" receiveShadow>
 			<ngt-plane-geometry *args="[CITY, CITY]" />
 			<ngt-mesh-standard-material color="#4a4d52" [roughness]="0.9" />
 		</ngt-mesh>
@@ -269,11 +269,11 @@ export class AppTownBatch {
 			[shadows]="false"
 			[roughness]="0.9"
 		/>
-		<app-town-batch [items]="town.walls" [geometry]="geometries.box" [roughness]="0.85" />
+		<app-town-batch [items]="town.walls" [geometry]="geometries.box" />
 		<app-town-batch [items]="town.roofs" [geometry]="geometries.roof" [roughness]="0.8" />
 		<app-town-batch [items]="town.trunks" [geometry]="geometries.trunk" color="#6b4e38" [roughness]="0.9" />
-		<app-town-batch [items]="town.crowns" [geometry]="geometries.crown" [roughness]="0.85" />
-		<app-town-batch [items]="town.pines" [geometry]="geometries.pine" [roughness]="0.85" />
+		<app-town-batch [items]="town.crowns" [geometry]="geometries.crown" />
+		<app-town-batch [items]="town.pines" [geometry]="geometries.pine" />
 	`,
 	imports: [NgtArgs, AppTownBatch],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],

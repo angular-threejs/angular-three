@@ -81,59 +81,49 @@ function createSailGeometry(): THREE.BufferGeometry {
 @Component({
 	selector: 'app-lut-surroundings',
 	template: `
-		<ngt-group>
-			<!-- Sunset gradient sky dome -->
-			<ngt-mesh [geometry]="skyGeometry">
-				<ngt-mesh-basic-material [vertexColors]="true" [side]="BackSide" [fog]="false" [depthWrite]="false" />
-			</ngt-mesh>
+		<!-- sunset gradient sky dome -->
+		<ngt-mesh [geometry]="skyGeometry">
+			<ngt-mesh-basic-material vertexColors [side]="BackSide" [fog]="false" [depthWrite]="false" />
+		</ngt-mesh>
 
-			<!-- Sun disc -->
-			<ngt-mesh [position]="sunPosition">
-				<ngt-sphere-geometry *args="[7, 24, 24]" />
-				<ngt-mesh-basic-material color="#ffe2b0" [fog]="false" [toneMapped]="false" />
-			</ngt-mesh>
+		<!-- sun disc -->
+		<ngt-mesh [position]="sunPosition">
+			<ngt-sphere-geometry *args="[7, 24, 24]" />
+			<ngt-mesh-basic-material color="#ffe2b0" [fog]="false" [toneMapped]="false" />
+		</ngt-mesh>
 
-			<!-- Animated wave sea -->
-			<ngt-mesh [geometry]="seaGeometry" receiveShadow>
-				<ngt-mesh-standard-material color="#2f7fa3" [roughness]="0.35" [metalness]="0.1" [flatShading]="true" />
-			</ngt-mesh>
+		<!-- animated wave sea -->
+		<ngt-mesh [geometry]="seaGeometry" receiveShadow>
+			<ngt-mesh-standard-material color="#2f7fa3" [roughness]="0.35" [metalness]="0.1" flatShading />
+		</ngt-mesh>
 
-			<!-- Bobbing sailboats -->
-			@for (boat of boats; track $index) {
-				<ngt-group
-					#boat
-					[position]="[boat.x, 0, boat.z]"
-					[rotation]="[0, boat.rotation, 0]"
-					[scale]="boat.scale"
+		<!-- bobbing sailboats -->
+		@for (boat of boats; track $index) {
+			<ngt-group #boat [position]="[boat.x, 0, boat.z]" [rotation.y]="boat.rotation" [scale]="boat.scale">
+				<ngt-mesh [position.y]="0.15" castShadow receiveShadow>
+					<ngt-box-geometry *args="[0.75, 0.34, 1.9]" />
+					<ngt-mesh-standard-material [color]="boat.hullColor" [roughness]="0.7" />
+				</ngt-mesh>
+				<ngt-mesh [position]="[0, 0.22, -1.15]" [rotation.x]="Math.PI / 2" castShadow>
+					<ngt-cone-geometry *args="[0.42, 0.65, 4]" />
+					<ngt-mesh-standard-material [color]="boat.hullColor" [roughness]="0.7" />
+				</ngt-mesh>
+
+				<ngt-mesh [position]="[0, 1.35, -0.1]" castShadow>
+					<ngt-cylinder-geometry *args="[0.035, 0.045, 2.35, 6]" />
+					<ngt-mesh-standard-material color="#6e4f35" [roughness]="0.85" />
+				</ngt-mesh>
+
+				<ngt-mesh
+					[geometry]="sailGeometry"
+					[position]="[0, 0.42, -0.06]"
+					[rotation.y]="-Math.PI / 2"
+					castShadow
 				>
-					<!-- Boat hull -->
-					<ngt-mesh [position]="[0, 0.15, 0]" castShadow receiveShadow>
-						<ngt-box-geometry *args="[0.75, 0.34, 1.9]" />
-						<ngt-mesh-standard-material [color]="boat.hullColor" [roughness]="0.7" />
-					</ngt-mesh>
-					<ngt-mesh [position]="[0, 0.22, -1.15]" [rotation]="[Math.PI / 2, 0, 0]" castShadow>
-						<ngt-cone-geometry *args="[0.42, 0.65, 4]" />
-						<ngt-mesh-standard-material [color]="boat.hullColor" [roughness]="0.7" />
-					</ngt-mesh>
-
-					<!-- Mast -->
-					<ngt-mesh [position]="[0, 1.35, -0.1]" castShadow>
-						<ngt-cylinder-geometry *args="[0.035, 0.045, 2.35, 6]" />
-						<ngt-mesh-standard-material color="#6e4f35" [roughness]="0.85" />
-					</ngt-mesh>
-
-					<!-- Procedural triangular sail -->
-					<ngt-mesh
-						[geometry]="sailGeometry"
-						[position]="[0, 0.42, -0.06]"
-						[rotation]="[0, -Math.PI / 2, 0]"
-						castShadow
-					>
-						<ngt-mesh-standard-material [color]="boat.sailColor" [side]="DoubleSide" [roughness]="0.8" />
-					</ngt-mesh>
-				</ngt-group>
-			}
-		</ngt-group>
+					<ngt-mesh-standard-material [color]="boat.sailColor" [side]="DoubleSide" [roughness]="0.8" />
+				</ngt-mesh>
+			</ngt-group>
+		}
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],

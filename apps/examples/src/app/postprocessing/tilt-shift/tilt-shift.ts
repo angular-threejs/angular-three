@@ -14,7 +14,7 @@ import { SceneGraph, type TiltShiftMode } from './scene';
 
 @Component({
 	template: `
-		<ngt-canvas [shadows]="true" [camera]="camera">
+		<ngt-canvas shadows [camera]="camera">
 			<app-scene-graph
 				*canvasContent
 				[enabled]="enabled()"
@@ -63,15 +63,15 @@ import { SceneGraph, type TiltShiftMode } from './scene';
 export default class PostprocessingTiltShift {
 	protected readonly camera = { position: [24, 22, 24] as [number, number, number], fov: 30 };
 
-	protected enabled = signal(true);
-	protected mode = signal<TiltShiftMode>('TiltShift');
+	protected readonly enabled = signal(true);
+	protected readonly mode = signal<TiltShiftMode>('TiltShift');
 	protected readonly modeOptions: TiltShiftMode[] = ['TiltShift', 'TiltShift2'];
 
-	protected offset = signal(0);
-	protected rotation = signal(0);
-	protected focusArea = signal(0.35);
-	protected feather = signal(0.3);
-	protected kernelSize = signal<KernelSize>(KernelSize.LARGE);
+	protected readonly offset = signal(0);
+	protected readonly rotation = signal(0);
+	protected readonly focusArea = signal(0.35);
+	protected readonly feather = signal(0.3);
+	protected readonly kernelSize = signal<KernelSize>(KernelSize.LARGE);
 	protected readonly offsetParams = { min: -0.5, max: 0.5, step: 0.01 };
 	protected readonly rotationParams = { min: -1.57, max: 1.57, step: 0.01 };
 	protected readonly unitParams = { min: 0, max: 1, step: 0.01 };
@@ -86,20 +86,17 @@ export default class PostprocessingTiltShift {
 		Huge: KernelSize.HUGE,
 	};
 
-	protected blur = signal(0.25);
-	protected taper = signal(0.5);
-	protected samples = signal(10);
-	protected start = signal<[number, number]>([0, 0.5]);
-	protected end = signal<[number, number]>([1, 0.5]);
+	protected readonly blur = signal(0.25);
+	protected readonly taper = signal(0.5);
+	protected readonly samples = signal(10);
+	protected readonly start = signal<[number, number]>([0, 0.5]);
+	protected readonly end = signal<[number, number]>([1, 0.5]);
 	protected readonly pointParams = {
 		x: { min: 0, max: 1, step: 0.01 },
 		y: { min: 0, max: 1, step: 0.01 },
 	};
 
-	private start2d = computed<[number, number]>(() => [this.start()[0], this.start()[1]]);
-	private end2d = computed<[number, number]>(() => [this.end()[0], this.end()[1]]);
-
-	protected tiltShiftOptions = computed<Omit<TiltShiftEffectOptions, 'blendFunction'>>(() => ({
+	protected readonly tiltShiftOptions = computed<Omit<TiltShiftEffectOptions, 'blendFunction'>>(() => ({
 		offset: this.offset(),
 		rotation: this.rotation(),
 		focusArea: this.focusArea(),
@@ -107,9 +104,11 @@ export default class PostprocessingTiltShift {
 		kernelSize: this.kernelSize(),
 	}));
 
-	protected tiltShift2Options = computed<Omit<TiltShift2EffectOptions, 'blendFunction'>>(() => {
-		const start = this.start2d();
-		let end = this.end2d();
+	protected readonly tiltShift2Options = computed<Omit<TiltShift2EffectOptions, 'blendFunction'>>(() => {
+		const [startX, startY] = this.start();
+		const [rawEndX, rawEndY] = this.end();
+		const start: [number, number] = [startX, startY];
+		let end: [number, number] = [rawEndX, rawEndY];
 		if (Math.hypot(end[0] - start[0], end[1] - start[1]) < 1e-4) {
 			const fallbackX = start[0] < 0.99 ? start[0] + 0.01 : start[0] - 0.01;
 			end = [fallbackX, start[1]];

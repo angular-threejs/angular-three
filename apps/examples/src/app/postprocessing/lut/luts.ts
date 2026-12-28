@@ -53,7 +53,7 @@ function splitTone(rgb: RGB, shadow: RGB, highlight: RGB, amount: number): RGB {
 	return softLight(rgb, tint, amount);
 }
 
-export const GRADES = {
+const GRADES = {
 	'Teal & orange': (rgb: RGB): RGB => {
 		let c = contrast(rgb, 1.12);
 		c = saturate(c, 1.15);

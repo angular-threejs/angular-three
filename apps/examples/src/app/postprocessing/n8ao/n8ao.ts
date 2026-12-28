@@ -132,8 +132,6 @@ export default class PostprocessingN8AO {
 	protected readonly denoiseRadiusParams = { min: 1, max: 50, step: 1 };
 	protected readonly denoiseIterationsParams = { min: 1, max: 8, step: 1 };
 
-	private readonly aoColor = computed(() => new THREE.Color().setStyle(this.color(), THREE.LinearSRGBColorSpace));
-
 	protected readonly n8aoOptions = computed<Partial<NgtpN8AOOptions>>(() => {
 		const quality = this.quality();
 		return {
@@ -142,7 +140,7 @@ export default class PostprocessingN8AO {
 			intensity: this.intensity(),
 			aoRadius: this.aoRadius(),
 			distanceFalloff: this.distanceFalloff(),
-			color: this.aoColor(),
+			color: new THREE.Color().setStyle(this.color(), THREE.LinearSRGBColorSpace),
 			screenSpaceRadius: this.screenSpaceRadius(),
 			halfRes: this.halfRes(),
 			depthMips: this.depthMips(),

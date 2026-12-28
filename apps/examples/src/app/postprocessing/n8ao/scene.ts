@@ -5,9 +5,8 @@ import { NgtpN8AO, type NgtpN8AOOptions } from 'angular-three-postprocessing/n8a
 import { NgtsOrbitControls } from 'angular-three-soba/controls';
 
 interface SkylineBox {
-	id: number;
 	position: [number, number, number];
-	scale: [number, number, number];
+	height: number;
 }
 
 const GRID_SIZE = 14;
@@ -26,15 +25,13 @@ function createRandom(seed: number): () => number {
 function createSkylineBoxes(seed: number): SkylineBox[] {
 	const random = createRandom(seed);
 	const boxes: SkylineBox[] = [];
-	let id = 0;
 
 	for (let x = 0; x < GRID_SIZE; x++) {
 		for (let z = 0; z < GRID_SIZE; z++) {
 			const height = 0.3 + random() * 2.2;
 			boxes.push({
-				id: id++,
 				position: [(x - GRID_SIZE / 2 + 0.5) * CELL, height / 2, (z - GRID_SIZE / 2 + 0.5) * CELL],
-				scale: [1, height, 1],
+				height,
 			});
 		}
 	}
@@ -50,14 +47,14 @@ function createSkylineBoxes(seed: number): SkylineBox[] {
 		<ngt-ambient-light [intensity]="0.3 * Math.PI" />
 		<ngt-directional-light [position]="[4, 8, 4]" [intensity]="0.5 * Math.PI" />
 
-		@for (box of boxes(); track box.id) {
-			<ngt-mesh [position]="box.position" [scale]="box.scale">
+		@for (box of boxes(); track $index) {
+			<ngt-mesh [position]="box.position" [scale.y]="box.height">
 				<ngt-box-geometry *args="[CELL, 1, CELL]" />
 				<ngt-mesh-standard-material color="#d8d8d8" [roughness]="1" [metalness]="0" />
 			</ngt-mesh>
 		}
 
-		<ngt-mesh [rotation]="[-Math.PI / 2, 0, 0]">
+		<ngt-mesh [rotation.x]="-Math.PI / 2">
 			<ngt-plane-geometry *args="[30, 30]" />
 			<ngt-mesh-standard-material color="#d8d8d8" [roughness]="1" [metalness]="0" />
 		</ngt-mesh>

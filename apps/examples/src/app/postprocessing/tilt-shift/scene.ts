@@ -22,9 +22,14 @@ export type TiltShiftMode = 'TiltShift' | 'TiltShift2';
 		<ngt-fog attach="fog" *args="['#cfe6f3', 50, 90]" />
 
 		<ngt-hemisphere-light *args="['#d6ecff', '#6b7f45', 0.5 * Math.PI]" />
-		<ngt-directional-light [position]="[14, 20, 8]" [intensity]="1.1 * Math.PI" color="#fff1d6" [castShadow]="true">
-			<ngt-value [rawValue]="-0.0005" attach="shadow.bias" />
-			<ngt-vector2 *args="[2048, 2048]" attach="shadow.mapSize" />
+		<ngt-directional-light
+			[position]="[14, 20, 8]"
+			[intensity]="1.1 * Math.PI"
+			color="#fff1d6"
+			castShadow
+			[shadow.bias]="-0.0005"
+			[shadow.mapSize]="[2048, 2048]"
+		>
 			<ngt-orthographic-camera attach="shadow.camera" *args="[-30, 30, 30, -30, 1, 80]" />
 		</ngt-directional-light>
 

@@ -51,22 +51,12 @@ function createCars(): CarData[] {
 @Component({
 	selector: 'app-tilt-shift-cars',
 	template: `
-		<ngt-instanced-mesh
-			#bodies
-			*args="[undefined, undefined, cars.length]"
-			[frustumCulled]="false"
-			[castShadow]="true"
-		>
+		<ngt-instanced-mesh #bodies *args="[undefined, undefined, cars.length]" [frustumCulled]="false" castShadow>
 			<ngt-box-geometry *args="[0.6, 0.2, 0.3]" />
 			<ngt-mesh-standard-material [roughness]="0.45" />
 		</ngt-instanced-mesh>
 
-		<ngt-instanced-mesh
-			#cabins
-			*args="[undefined, undefined, cars.length]"
-			[frustumCulled]="false"
-			[castShadow]="true"
-		>
+		<ngt-instanced-mesh #cabins *args="[undefined, undefined, cars.length]" [frustumCulled]="false" castShadow>
 			<ngt-box-geometry *args="[0.32, 0.16, 0.26]" />
 			<ngt-mesh-standard-material color="#cfd8e3" [roughness]="0.35" />
 		</ngt-instanced-mesh>
