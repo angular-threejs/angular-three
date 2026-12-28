@@ -1,3 +1,20 @@
+## 5.3.0 (2026-12-28)
+
+### 🚀 Features
+
+- **examples:** add 5 zero-asset postprocessing showcase routes ([#108](https://github.com/angular-threejs/angular-three/pull/108))
+- **postprocessing:** harden composer lifecycle, effect group, and effect fixes ([#105](https://github.com/angular-threejs/angular-three/pull/105))
+- **soba:** add vanilla wrappers and shader material helpers ([#103](https://github.com/angular-threejs/angular-three/pull/103))
+
+### 🩹 Fixes
+
+- **core:** compose *parent with *args and keep portal container stores ([#107](https://github.com/angular-threejs/angular-three/pull/107))
+- **rapier:** fix collider, reactivity, scaling, disposal, and joint bugs ([#104](https://github.com/angular-threejs/angular-three/pull/104))
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+
 ## 5.2.0 (2026-12-27)
 
 ### 🩹 Fixes
