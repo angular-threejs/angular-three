@@ -2,13 +2,14 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	CUSTOM_ELEMENTS_SCHEMA,
+	DestroyRef,
 	ElementRef,
 	inject,
 	viewChild,
 } from '@angular/core';
 import { beforeRender, extend } from 'angular-three';
 import * as THREE from 'three';
-import { Group, LineBasicMaterial, LineSegments } from 'three';
+import { BufferGeometry, LineBasicMaterial, LineSegments } from 'three';
 import { NgtrPhysics } from './physics';
 
 /**
@@ -21,21 +22,19 @@ import { NgtrPhysics } from './physics';
  * @example
  * ```html
  * <ngtr-physics [options]="{ debug: true }">
- *   <ng-template>
- *     <!-- Your physics scene -->
- *   </ng-template>
+ *     <ng-template>
+ *         <!-- your physics scene -->
+ *     </ng-template>
  * </ngtr-physics>
  * ```
  */
 @Component({
 	selector: 'ngtr-debug',
 	template: `
-		<ngt-group>
-			<ngt-line-segments #lineSegments [frustumCulled]="false">
-				<ngt-line-basic-material color="white" vertexColors />
-				<ngt-buffer-geometry />
-			</ngt-line-segments>
-		</ngt-group>
+		<ngt-line-segments #lineSegments [frustumCulled]="false">
+			<ngt-line-basic-material color="white" vertexColors />
+			<ngt-buffer-geometry />
+		</ngt-line-segments>
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,9 +42,15 @@ import { NgtrPhysics } from './physics';
 export class NgtrDebug {
 	private physics = inject(NgtrPhysics);
 	private lineSegmentsRef = viewChild.required<ElementRef<THREE.LineSegments>>('lineSegments');
+	private currentGeometry: THREE.BufferGeometry | null = null;
 
 	constructor() {
-		extend({ Group, LineSegments, LineBasicMaterial });
+		extend({ LineSegments, LineBasicMaterial, BufferGeometry });
+
+		inject(DestroyRef).onDestroy(() => {
+			this.currentGeometry?.dispose();
+			this.currentGeometry = null;
+		});
 
 		beforeRender(() => {
 			const worldSingleton = this.physics.worldSingleton();
@@ -59,8 +64,9 @@ export class NgtrDebug {
 			geometry.setAttribute('position', new THREE.BufferAttribute(buffers.vertices, 3));
 			geometry.setAttribute('color', new THREE.BufferAttribute(buffers.colors, 4));
 
-			lineSegments.geometry.dispose();
+			this.currentGeometry?.dispose();
 			lineSegments.geometry = geometry;
+			this.currentGeometry = geometry;
 		});
 	}
 }

@@ -7,12 +7,13 @@ import {
 	inject,
 	input,
 } from '@angular/core';
-import { extend, getInstanceState } from 'angular-three';
+import { extend, getInstanceState, pick } from 'angular-three';
 import * as THREE from 'three';
 import { Object3D } from 'three';
+import { NgtrAutoCollider, registerMeshColliderObject, resolveColliderOptions } from './internal';
 import { NgtrAnyCollider, NgtrRigidBody } from './rigid-body';
 import type { NgtrRigidBodyAutoCollider } from './types';
-import { createColliderOptions } from './utils';
+import { createColliderGeometryEntries } from './utils';
 
 /**
  * Component that generates colliders based on child mesh geometries.
@@ -25,11 +26,11 @@ import { createColliderOptions } from './utils';
  * @example
  * ```html
  * <ngt-object3D rigidBody [options]="{ colliders: false }">
- *   <ngt-object3D [meshCollider]="'trimesh'">
- *     <ngt-mesh>
- *       <ngt-torus-geometry />
- *     </ngt-mesh>
- *   </ngt-object3D>
+ *     <ngt-object3D meshCollider="trimesh">
+ *         <ngt-mesh>
+ *             <ngt-torus-geometry />
+ *         </ngt-mesh>
+ *     </ngt-object3D>
  * </ngt-object3D>
  * ```
  */
@@ -39,43 +40,54 @@ import { createColliderOptions } from './utils';
 		<ng-content />
 		@for (childColliderOption of childColliderOptions(); track $index) {
 			<ngt-object3D
+				ngtrAutoCollider
 				[collider]="childColliderOption.shape"
 				[args]="childColliderOption.args"
 				[position]="childColliderOption.position"
 				[rotation]="childColliderOption.rotation"
 				[scale]="childColliderOption.scale"
 				[name]="objectRef.nativeElement.name + '-mesh-collider-' + $index"
-				[options]="childColliderOption.colliderOptions"
 			/>
 		}
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [NgtrAnyCollider],
+	imports: [NgtrAnyCollider, NgtrAutoCollider],
 })
 export class NgtrMeshCollider {
 	colliders = input.required<NgtrRigidBodyAutoCollider>({ alias: 'meshCollider' });
 
 	objectRef = inject<ElementRef<THREE.Object3D>>(ElementRef);
 	private rigidBody = inject(NgtrRigidBody);
+	private includeInvisible = pick(this.rigidBody.options, 'includeInvisible');
 
-	protected childColliderOptions = computed(() => {
-		const rigidBodyOptions = this.rigidBody.options();
-		rigidBodyOptions.colliders = this.colliders();
+	private childColliderGeometryEntries = computed(() => {
+		const colliders = this.colliders();
+		if (colliders === false) return [];
 
-		const objectInstaceState = getInstanceState(this.objectRef.nativeElement);
-		if (!objectInstaceState) return [];
+		const objectInstanceState = getInstanceState(this.objectRef.nativeElement);
+		if (!objectInstanceState) return [];
 
 		// track object's children
-		objectInstaceState.nonObjects();
-		objectInstaceState.objects();
+		objectInstanceState.nonObjects();
+		objectInstanceState.objects();
 
-		return createColliderOptions(this.objectRef.nativeElement, rigidBodyOptions, false);
+		return createColliderGeometryEntries(this.objectRef.nativeElement, colliders, this.includeInvisible());
+	});
+
+	protected childColliderOptions = computed(() => {
+		const entries = this.childColliderGeometryEntries();
+		if (!entries.length) return [];
+
+		const colliderOptions = resolveColliderOptions(undefined, this.rigidBody.options(), { stripParentMass: true });
+		return entries.map((entry) => ({
+			...entry,
+			colliderOptions: { ...colliderOptions },
+		}));
 	});
 
 	constructor() {
 		extend({ Object3D });
-		this.objectRef.nativeElement.userData ??= {};
-		this.objectRef.nativeElement.userData['ngtrRapierType'] = 'MeshCollider';
+		registerMeshColliderObject(this.objectRef.nativeElement);
 	}
 }

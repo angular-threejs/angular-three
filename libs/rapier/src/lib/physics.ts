@@ -19,6 +19,7 @@ import { mergeInputs } from 'ngxtension/inject-inputs';
 import * as THREE from 'three';
 import { NgtrDebug } from './debug';
 import { NgtrFrameStepper } from './frame-stepper';
+import { conjugateQuaternionByReflection, getScaleFreeWorldQuaternion, getSignedWorldScale } from './internal';
 import { _matrix4, _position, _rotation, _scale } from './shared';
 import {
 	NgtrColliderStateMap,
@@ -32,6 +33,8 @@ import {
 	NgtrWorldStepCallback,
 } from './types';
 import { createSingletonProxy, rapierQuaternionToQuaternion } from './utils';
+
+const _parentQuat = new THREE.Quaternion();
 
 const defaultOptions: NgtrPhysicsOptions = {
 	gravity: [0, -9.81, 0],
@@ -107,8 +110,8 @@ export class NgtrPhysicsFallback {
 			}
 
 			<ngtr-frame-stepper
-				[ready]="ready()"
-				[stepFn]="automaticStep.bind(this)"
+				[ready]="true"
+				[stepFn]="stepCallback"
 				[type]="updateLoop()"
 				[updatePriority]="updatePriority()"
 			/>
@@ -157,7 +160,6 @@ export class NgtrPhysics {
 	/** The loaded Rapier module, null if not yet loaded */
 	rapier = this.rapierConstruct.asReadonly();
 
-	protected ready = computed(() => !!this.rapier());
 	/** Singleton proxy to the Rapier physics world */
 	worldSingleton = computed(() => {
 		const rapier = this.rapier();
@@ -199,11 +201,15 @@ export class NgtrPhysics {
 		},
 	};
 
-	private eventQueue = computed(() => {
-		const rapier = this.rapier();
-		if (!rapier) return null;
-		return new EventQueue(false);
-	});
+	private allocatedEventQueue: EventQueue | null = null;
+
+	private eventQueue(): EventQueue | null {
+		if (!this.rapier()) return null;
+		if (!this.allocatedEventQueue) {
+			this.allocatedEventQueue = new EventQueue(false);
+		}
+		return this.allocatedEventQueue;
+	}
 
 	private steppingState: {
 		accumulator: number;
@@ -224,9 +230,14 @@ export class NgtrPhysics {
 		});
 
 		inject(DestroyRef).onDestroy(() => {
+			if (this.allocatedEventQueue) {
+				this.allocatedEventQueue.free();
+				this.allocatedEventQueue = null;
+			}
+
 			const world = this.worldSingleton();
 			if (world) {
-				world.proxy.free();
+				world.peek()?.free();
 				world.reset();
 			}
 		});
@@ -243,6 +254,8 @@ export class NgtrPhysics {
 		if (!Number.isFinite(delta) || delta <= 0) return;
 		this.internalStep(delta);
 	}
+
+	protected readonly stepCallback = (delta: number) => this.automaticStep(delta);
 
 	/** Advances from the configured frame loop while respecting `paused`. */
 	protected automaticStep(delta: number) {
@@ -279,6 +292,9 @@ export class NgtrPhysics {
 		/* Check if the timestep is supposed to be variable. We'll do this here
       once so we don't have to string-check every frame. */
 		const timeStepVariable = timeStep === 'vary';
+		if (!timeStepVariable && (!Number.isFinite(timeStep) || timeStep <= 0)) {
+			return;
+		}
 
 		/**
 		 * Fixed timeStep simulation progression.
@@ -333,6 +349,7 @@ export class NgtrPhysics {
 		// Update meshes
 		this.rigidBodyStates.forEach((state, handle) => {
 			const rigidBody = world.getRigidBody(handle);
+			if (!rigidBody || rigidBody.handle !== handle) return;
 
 			const events = this.rigidBodyEvents.get(handle);
 			if (events?.onSleep || events?.onWake) {
@@ -341,43 +358,49 @@ export class NgtrPhysics {
 				state.isSleeping = rigidBody.isSleeping();
 			}
 
-			if (!rigidBody || (rigidBody.isSleeping() && !('isInstancedMesh' in state.object)) || !state.setMatrix) {
+			if ((rigidBody.isSleeping() && !('isInstancedMesh' in state.object)) || !state.setMatrix) {
 				return;
 			}
 
 			// New states
-			let t = rigidBody.translation() as THREE.Vector3;
-			let r = rigidBody.rotation() as THREE.Quaternion;
+			const t = rigidBody.translation() as THREE.Vector3;
+			const r = rigidBody.rotation() as THREE.Quaternion;
 
-			let previousState = this.steppingState.previousState[handle];
+			const previousState = this.steppingState.previousState[handle];
 
-			if (previousState) {
-				// Get previous simulated world position
+			if (state.meshType === 'instancedMesh') {
 				_matrix4
-					.compose(
-						previousState.position as THREE.Vector3,
-						rapierQuaternionToQuaternion(previousState.rotation),
-						state.scale,
-					)
-					.premultiply(state.invertedWorldMatrix)
-					.decompose(_position, _rotation, _scale);
-
-				// Apply previous tick position
-				if (state.meshType == 'mesh') {
-					state.object.position.copy(_position);
-					state.object.quaternion.copy(_rotation);
-				}
-			}
-
-			// Get new position
-			_matrix4
-				.compose(t, rapierQuaternionToQuaternion(r), state.scale)
-				.premultiply(state.invertedWorldMatrix)
-				.decompose(_position, _rotation, _scale);
-
-			if (state.meshType == 'instancedMesh') {
+					.compose(t, rapierQuaternionToQuaternion(r), state.scale)
+					.premultiply(state.invertedWorldMatrix);
 				state.setMatrix(_matrix4);
 			} else {
+				const parent = state.object.parent;
+				if (parent) {
+					getScaleFreeWorldQuaternion(parent, _parentQuat);
+					getSignedWorldScale(parent, _parentQuat, _scale);
+					_parentQuat.invert();
+				} else {
+					_parentQuat.identity();
+					_scale.set(1, 1, 1);
+				}
+
+				if (previousState) {
+					_position
+						.set(previousState.position.x, previousState.position.y, previousState.position.z)
+						.applyMatrix4(state.invertedWorldMatrix);
+					_rotation.copy(rapierQuaternionToQuaternion(previousState.rotation)).premultiply(_parentQuat);
+					conjugateQuaternionByReflection(_rotation, _scale);
+
+					if (state.meshType === 'mesh') {
+						state.object.position.copy(_position);
+						state.object.quaternion.copy(_rotation);
+					}
+				}
+
+				_position.set(t.x, t.y, t.z).applyMatrix4(state.invertedWorldMatrix);
+				_rotation.copy(rapierQuaternionToQuaternion(r)).premultiply(_parentQuat);
+				conjugateQuaternionByReflection(_rotation, _scale);
+
 				// Interpolate to new position
 				state.object.position.lerp(_position, interpolationAlpha);
 				state.object.quaternion.slerp(_rotation, interpolationAlpha);
@@ -484,6 +507,7 @@ export class NgtrPhysics {
 		if (!world) return;
 
 		const collider = world.proxy.getCollider(handle);
+		if (!collider || collider.handle !== handle) return;
 		const colEvents = this.colliderEvents.get(handle);
 		const colliderState = this.colliderStates.get(handle);
 

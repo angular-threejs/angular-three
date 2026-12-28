@@ -18,7 +18,7 @@ import type {
 	NgtrTrimeshArgs,
 } from './types';
 
-// NOTE: this is ok to use here since we're not exporting this short-cut
+// note: this is ok to use here since we're not exporting this short-cut
 const ANY_COLLIDER_HOST_DIRECTIVE = {
 	directive: NgtrAnyCollider,
 	inputs: ['options', 'name', 'scale', 'position', 'quaternion', 'rotation', 'userData'],
@@ -30,7 +30,7 @@ const ANY_COLLIDER_HOST_DIRECTIVE = {
  *
  * @example
  * ```html
- * <ngt-object3D [cuboidCollider]="[1, 0.5, 2]" [position]="[0, 0, 0]" />
+ * <ngt-object3D [cuboidCollider]="[1, 0.5, 2]" />
  * ```
  */
 @Directive({
@@ -384,7 +384,7 @@ export class NgtrConvexMeshCollider {
  *
  * @example
  * ```html
- * <ngt-object3D [roundConvexHullCollider]="[vertices, indices, 0.05]" />
+ * <ngt-object3D [roundConvexHullCollider]="[vertices, 0.1]" />
  * ```
  */
 @Directive({

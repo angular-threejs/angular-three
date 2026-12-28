@@ -7,7 +7,6 @@ import {
 	ElementRef,
 	inject,
 	input,
-	untracked,
 	viewChild,
 	viewChildren,
 } from '@angular/core';
@@ -25,10 +24,11 @@ import {
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import * as THREE from 'three';
 import { Object3D } from 'three';
+import { NgtrAutoCollider } from './internal';
 import { NgtrPhysics } from './physics';
 import { NgtrAnyCollider, NgtrRigidBody, rigidBodyDefaultOptions } from './rigid-body';
 import { NgtrRigidBodyOptions, NgtrRigidBodyState, NgtrRigidBodyType } from './types';
-import { createColliderOptions } from './utils';
+import { createColliderGeometryEntries } from './utils';
 
 /**
  * Configuration options for individual rigid body instances.
@@ -53,8 +53,6 @@ export interface NgtrInstancedRigidBodyOptions {
 	options?: NgtrRigidBodyOptions;
 }
 
-const defaultOptions: NgtrRigidBodyOptions = rigidBodyDefaultOptions;
-
 /**
  * Component for creating multiple rigid bodies from a single InstancedMesh.
  * This is highly efficient for scenes with many identical physics objects.
@@ -65,17 +63,17 @@ const defaultOptions: NgtrRigidBodyOptions = rigidBodyDefaultOptions;
  * @example
  * ```html
  * <ngt-object3D [instancedRigidBodies]="instances">
- *   <ngt-instanced-mesh [count]="instances.length" castShadow receiveShadow>
- *     <ngt-sphere-geometry [args]="[0.5]" />
- *     <ngt-mesh-standard-material color="orange" />
- *   </ngt-instanced-mesh>
+ *     <ngt-instanced-mesh *args="[undefined, undefined, instances.length]" castShadow receiveShadow>
+ *         <ngt-sphere-geometry *args="[0.5]" />
+ *         <ngt-mesh-standard-material color="orange" />
+ *     </ngt-instanced-mesh>
  * </ngt-object3D>
  * ```
  *
  * ```typescript
  * instances = Array.from({ length: 100 }, (_, i) => ({
- *   key: i,
- *   position: [Math.random() * 10, Math.random() * 10, 0] as [number, number, number],
+ *     key: i,
+ *     position: [Math.random() * 10, Math.random() * 10, 0] as [number, number, number],
  * }));
  * ```
  */
@@ -102,13 +100,13 @@ const defaultOptions: NgtrRigidBodyOptions = rigidBodyDefaultOptions;
 
 				@for (childColliderOption of childColliderOptions(); track $index) {
 					<ngt-object3D
+						ngtrAutoCollider
 						[collider]="childColliderOption.shape"
 						[args]="childColliderOption.args"
 						[position]="childColliderOption.position"
 						[rotation]="childColliderOption.rotation"
 						[scale]="childColliderOption.scale"
 						[name]="objectRef.nativeElement.name + '-instanced-collider-' + $index"
-						[options]="childColliderOption.colliderOptions"
 					/>
 				}
 			</ngt-object3D>
@@ -116,7 +114,7 @@ const defaultOptions: NgtrRigidBodyOptions = rigidBodyDefaultOptions;
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [NgtrRigidBody, NgtrAnyCollider],
+	imports: [NgtrRigidBody, NgtrAnyCollider, NgtrAutoCollider],
 })
 export class NgtrInstancedRigidBodies {
 	position = input<NgtVector3>([0, 0, 0]);
@@ -131,7 +129,7 @@ export class NgtrInstancedRigidBodies {
 			return value;
 		},
 	});
-	options = input(defaultOptions, { transform: mergeInputs(defaultOptions) });
+	options = input(rigidBodyDefaultOptions, { transform: mergeInputs(rigidBodyDefaultOptions) });
 
 	private object3DParameters = computed(() => {
 		const [position, rotation, scale, quaternion, userData] = [
@@ -162,6 +160,7 @@ export class NgtrInstancedRigidBodies {
 	objectRef = inject<ElementRef<THREE.Object3D>>(ElementRef);
 
 	private colliders = pick(this.options, 'colliders');
+	private includeInvisible = pick(this.options, 'includeInvisible');
 
 	private instancedMesh = computed(() => {
 		const instanceWrapper = this.instanceWrapperRef().nativeElement;
@@ -179,7 +178,7 @@ export class NgtrInstancedRigidBodies {
 	});
 
 	protected instancesOptions = computed(() => {
-		const [instances, options, instancedMesh] = [this.instances(), untracked(this.options), this.instancedMesh()];
+		const [instances, options, instancedMesh] = [this.instances(), this.options(), this.instancedMesh()];
 		if (!instancedMesh) return [];
 		return instances.map(
 			(instance, index) =>
@@ -204,9 +203,7 @@ export class NgtrInstancedRigidBodies {
 						},
 					},
 					key: `${instance.key}-${index}` + `${instancedMesh?.uuid || ''}`,
-				}) as Omit<NgtrInstancedRigidBodyOptions, 'options' | 'position' | 'scale'> & {
-					position: NgtVector3;
-					scale: NgtVector3;
+				}) as Omit<NgtrInstancedRigidBodyOptions, 'options'> & {
 					options: Partial<NgtrRigidBodyOptions>;
 				},
 		);
@@ -221,18 +218,17 @@ export class NgtrInstancedRigidBodies {
 		// if physics colliders is false explicitly AND colliders is not set, disable auto colliders for this object entirely.
 		if (physicsColliders === false && colliders === undefined) return [];
 
-		const options = this.options();
-		// if colliders on object is not set, use physics colliders
-		if (!options.colliders) options.colliders = physicsColliders;
+		const effectiveColliders = colliders ?? physicsColliders;
+		if (effectiveColliders === false) return [];
 
 		const objectInstanceState = getInstanceState(this.objectRef.nativeElement);
 		if (!objectInstanceState) return [];
 
-		// track object's parent and non-object children
-		const [parent] = [objectInstanceState.parent(), objectInstanceState.nonObjects()];
+		// track object's parent, non-object children, and instanced mesh mounting
+		const [parent] = [objectInstanceState.parent(), objectInstanceState.nonObjects(), this.instancedMesh()];
 		if (!parent || !is.three<THREE.Object3D>(parent, 'isObject3D')) return [];
 
-		return createColliderOptions(this.objectRef.nativeElement, options);
+		return createColliderGeometryEntries(this.objectRef.nativeElement, effectiveColliders, this.includeInvisible());
 	});
 
 	constructor() {

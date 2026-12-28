@@ -625,11 +625,13 @@ export interface NgtrRigidBodyOptions extends NgtrColliderOptions {
 
 	/**
 	 * Initial position of the RigidBody
+	 * @deprecated Use the top-level `[position]` input on `<ngt-object3D rigidBody>` instead, which takes precedence.
 	 */
 	position?: NgtThreeElements['ngt-object3D']['position'];
 
 	/**
 	 * Initial rotation of the RigidBody
+	 * @deprecated Use the top-level `[rotation]` input on `<ngt-object3D rigidBody>` instead, which takes precedence.
 	 */
 	rotation?: NgtThreeElements['ngt-object3D']['rotation'];
 
@@ -645,14 +647,14 @@ export interface NgtrRigidBodyOptions extends NgtrColliderOptions {
 	colliders?: NgtrRigidBodyAutoCollider | false;
 
 	/**
-	 * Set the friction of auto-generated colliders.
-	 * This does not affect any non-automatic child collider-components.
+	 * Set the default friction for child colliders of this rigid body.
+	 * Child colliders inherit this value unless overridden locally.
 	 */
 	friction?: number;
 
 	/**
-	 * Set the restitution (bounciness) of auto-generated colliders.
-	 * This does not affect any non-automatic child collider-components.
+	 * Set the default restitution (bounciness) for child colliders of this rigid body.
+	 * Child colliders inherit this value unless overridden locally.
 	 */
 	restitution?: number;
 
@@ -712,6 +714,7 @@ export interface NgtrRigidBodyOptions extends NgtrColliderOptions {
 
 	/**
 	 * Passed down to the object3d representing this collider.
+	 * @deprecated Use the top-level `[userData]` input on `<ngt-object3D rigidBody>` instead, which takes precedence.
 	 */
 	userData?: NgtThreeElements['ngt-object3D']['userData'];
 
@@ -764,7 +767,7 @@ export type NgtrConvexHullArgs = [vertices: ArrayLike<number>];
 export type NgtrHeightfieldArgs = [
 	width: number,
 	height: number,
-	heights: number[],
+	heights: Float32Array | number[],
 	scale: { x: number; y: number; z: number },
 ];
 
@@ -831,10 +834,9 @@ export type NgtrConvexMeshArgs = [vertices: ArrayLike<number>, indices: ArrayLik
 /**
  * Arguments for creating a round convex hull collider.
  * @param vertices - Array of vertex positions
- * @param indices - Array of face indices
  * @param borderRadius - Radius of the rounded edges
  */
-export type NgtrRoundConvexHullArgs = [vertices: ArrayLike<number>, indices: ArrayLike<number>, borderRadius: number];
+export type NgtrRoundConvexHullArgs = [vertices: ArrayLike<number>, borderRadius: number];
 
 /**
  * Arguments for creating a round convex mesh collider.

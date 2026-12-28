@@ -23,10 +23,23 @@ import type {
 } from './types';
 import { quaternionToRapierQuaternion, vector3ToRapierVector } from './utils';
 
+type NgtrImpulseJointData<TJoinType extends ImpulseJoint> =
+	| JointData
+	| {
+			jointData: JointData;
+			configureJoint?: (joint: TJoinType) => void;
+	  };
+
 function impulseJoint<TJoinType extends ImpulseJoint>(
 	bodyA: ElementRef<RigidBody> | RigidBody | (() => ElementRef<RigidBody> | RigidBody | undefined | null),
 	bodyB: ElementRef<RigidBody> | RigidBody | (() => ElementRef<RigidBody> | RigidBody | undefined | null),
-	{ injector, data }: { injector?: Injector; data: JointData | (() => JointData | null) },
+	{
+		injector,
+		data,
+	}: {
+		injector?: Injector;
+		data: NgtrImpulseJointData<TJoinType> | (() => NgtrImpulseJointData<TJoinType> | null);
+	},
 ) {
 	return assertInjector(impulseJoint, injector, () => {
 		const physics = inject(NgtrPhysics);
@@ -39,10 +52,15 @@ function impulseJoint<TJoinType extends ImpulseJoint>(
 			const b = typeof bodyB === 'function' ? resolveRef(bodyB()) : resolveRef(bodyB);
 			if (!a || !b) return null;
 
-			const jointData = typeof data === 'function' ? data() : data;
-			if (!jointData) return null;
+			const resolved = typeof data === 'function' ? data() : data;
+			if (!resolved) return null;
 
-			return worldSingleton.proxy.createImpulseJoint(jointData, a, b, true) as TJoinType;
+			const jointData = 'jointData' in resolved ? resolved.jointData : resolved;
+			const configureJoint = 'jointData' in resolved ? resolved.configureJoint : undefined;
+
+			const joint = worldSingleton.proxy.createImpulseJoint(jointData, a, b, true) as TJoinType;
+			configureJoint?.(joint);
+			return joint;
 		});
 
 		effect((onCleanup) => {
@@ -53,8 +71,9 @@ function impulseJoint<TJoinType extends ImpulseJoint>(
 			if (!joint) return;
 
 			onCleanup(() => {
-				if (worldSingleton.proxy.getImpulseJoint(joint.handle)) {
-					worldSingleton.proxy.removeImpulseJoint(joint, true);
+				const world = typeof worldSingleton.peek === 'function' ? worldSingleton.peek() : worldSingleton.proxy;
+				if (world?.getImpulseJoint(joint.handle) === joint) {
+					world.removeImpulseJoint(joint, true);
 				}
 			});
 		});
@@ -65,6 +84,7 @@ function impulseJoint<TJoinType extends ImpulseJoint>(
 
 function createJoint<TJointParams, TJoinType extends ImpulseJoint>(
 	jointDataFn: (rapier: NonNullable<ReturnType<NgtrPhysics['rapier']>>, data: TJointParams) => JointData,
+	configureJointFn?: (joint: TJoinType, data: TJointParams) => void,
 ) {
 	return function _injectJoint(
 		bodyA: ElementRef<RigidBody> | RigidBody | (() => ElementRef<RigidBody> | RigidBody | undefined | null),
@@ -80,10 +100,14 @@ function createJoint<TJointParams, TJoinType extends ImpulseJoint>(
 				dataFn = () => data;
 			}
 
-			const jointData = computed(() => {
+			const jointData = computed<NgtrImpulseJointData<TJoinType> | null>(() => {
 				const rapier = physics.rapier();
 				if (!rapier) return null;
-				return jointDataFn(rapier, untracked(dataFn));
+				const resolvedData = untracked(dataFn);
+				return {
+					jointData: jointDataFn(rapier, resolvedData),
+					configureJoint: configureJointFn ? (joint) => configureJointFn(joint, resolvedData) : undefined,
+				};
 			});
 
 			return impulseJoint<TJoinType>(bodyA, bodyB, { injector, data: jointData });
@@ -181,20 +205,27 @@ export const injectSphericalJoint = sphericalJoint;
  *
  * @category Hooks - Joints
  */
-export const revoluteJoint = createJoint<NgtrRevoluteJointParams, RevoluteImpulseJoint>((rapier, data) => {
-	const jointData = rapier.JointData.revolute(
-		vector3ToRapierVector(data.body1Anchor),
-		vector3ToRapierVector(data.body2Anchor),
-		vector3ToRapierVector(data.axis),
-	);
+export const revoluteJoint = createJoint<NgtrRevoluteJointParams, RevoluteImpulseJoint>(
+	(rapier, data) => {
+		const jointData = rapier.JointData.revolute(
+			vector3ToRapierVector(data.body1Anchor),
+			vector3ToRapierVector(data.body2Anchor),
+			vector3ToRapierVector(data.axis),
+		);
 
-	if (data.limits) {
-		jointData.limitsEnabled = true;
-		jointData.limits = data.limits;
-	}
+		if (data.limits) {
+			jointData.limitsEnabled = true;
+			jointData.limits = data.limits;
+		}
 
-	return jointData;
-});
+		return jointData;
+	},
+	(joint, data) => {
+		if (data.limits) {
+			joint.setLimits(data.limits[0], data.limits[1]);
+		}
+	},
+);
 /**
  * @deprecated Use `revoluteJoint` instead. Will be removed in v6.0.0
  * @since v4.0.0

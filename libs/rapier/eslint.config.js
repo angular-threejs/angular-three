@@ -8,6 +8,7 @@ const compat = new FlatCompat({
 });
 
 module.exports = [
+	{ ignores: ['eslint.config.js'] },
 	...baseConfig,
 	...compat
 		.config({
@@ -18,24 +19,33 @@ module.exports = [
 			files: ['**/*.ts'],
 			rules: {
 				...config.rules,
-				'@angular-eslint/directive-selector': [
-					'error',
-					{
-						type: 'attribute',
-						prefix: 'lib',
-						style: 'camelCase',
-					},
-				],
-				'@angular-eslint/component-selector': [
-					'error',
-					{
-						type: 'element',
-						prefix: 'lib',
-						style: 'kebab-case',
-					},
-				],
+				'@angular-eslint/directive-selector': 'off',
+				'@angular-eslint/component-selector': 'off',
+				'@angular-eslint/directive-class-suffix': 'off',
+				'@angular-eslint/component-class-suffix': 'off',
+				'@angular-eslint/no-input-rename': 'off',
+				'@typescript-eslint/no-empty-object-type': 'off',
+				'@typescript-eslint/no-empty-interface': 'off',
 			},
 		})),
+	{
+		files: ['addons/**/*.ts'],
+		rules: {
+			'@nx/enforce-module-boundaries': [
+				'error',
+				{
+					enforceBuildableLibDependency: true,
+					allow: ['angular-three-rapier'],
+					depConstraints: [
+						{
+							sourceTag: '*',
+							onlyDependOnLibsWithTags: ['*'],
+						},
+					],
+				},
+			],
+		},
+	},
 	...compat
 		.config({
 			extends: ['plugin:@nx/angular-template'],

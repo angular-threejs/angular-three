@@ -30,30 +30,45 @@ export function attractorDebug(object: THREE.Object3D, options: () => NgtrAttact
 		const range = pick(options, 'range');
 		const color = computed(() => (strength() > 0 ? 0x0000ff : 0xff0000));
 
-		let mesh: THREE.Mesh;
-		let normalsHelper: VertexNormalsHelper;
+		let mesh: THREE.Mesh | undefined;
+		let normalsHelper: VertexNormalsHelper | undefined;
 
 		effect((onCleanup) => {
 			if (!physics['debug']()) return;
 
-			mesh = new THREE.Mesh(
+			const currentMesh = new THREE.Mesh(
 				new THREE.SphereGeometry(0.2, 6, 6),
 				new THREE.MeshBasicMaterial({ color: color(), wireframe: true }),
 			);
 
-			normalsHelper = new VertexNormalsHelper(mesh, range(), color());
-			normalsHelper.frustumCulled = false;
+			const currentNormalsHelper = new VertexNormalsHelper(currentMesh, range(), color());
+			currentNormalsHelper.frustumCulled = false;
 
-			store.snapshot.scene.add(mesh);
-			store.snapshot.scene.add(normalsHelper);
+			mesh = currentMesh;
+			normalsHelper = currentNormalsHelper;
+
+			store.snapshot.scene.add(currentMesh);
+			store.snapshot.scene.add(currentNormalsHelper);
 
 			onCleanup(() => {
-				if (mesh) {
-					store.snapshot.scene.remove(mesh);
+				if (mesh === currentMesh) mesh = undefined;
+				if (normalsHelper === currentNormalsHelper) normalsHelper = undefined;
+
+				store.snapshot.scene.remove(currentMesh);
+				store.snapshot.scene.remove(currentNormalsHelper);
+
+				currentMesh.geometry.dispose();
+				if (Array.isArray(currentMesh.material)) {
+					currentMesh.material.forEach((m) => m.dispose());
+				} else {
+					currentMesh.material.dispose();
 				}
 
-				if (normalsHelper) {
-					store.snapshot.scene.remove(normalsHelper);
+				if (typeof (currentNormalsHelper as { dispose?: () => void }).dispose === 'function') {
+					currentNormalsHelper.dispose();
+				} else {
+					currentNormalsHelper.geometry.dispose();
+					(currentNormalsHelper.material as THREE.Material).dispose();
 				}
 			});
 		});

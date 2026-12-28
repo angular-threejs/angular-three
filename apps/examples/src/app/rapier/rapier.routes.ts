@@ -92,6 +92,11 @@ const routes: Routes = [
 				loadComponent: () => import('./one-way-platform/one-way-platform'),
 			},
 			{
+				path: 'parity-fixes',
+				providers: [provideResetOrbitControls(26)],
+				loadComponent: () => import('./parity-fixes/parity-fixes'),
+			},
+			{
 				path: '',
 				redirectTo: 'basic',
 				pathMatch: 'full',
