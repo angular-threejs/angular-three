@@ -128,9 +128,9 @@ export class NgtrAnyCollider {
 		{ alias: 'options', transform: (v) => v ?? {} },
 	);
 
-	// TODO: change this to input required when Angular allows setting hostDirective input
+	// todo: change this to input required when Angular allows setting hostDirective input
 	shape = model<NgtrColliderShape | undefined>(undefined, { alias: 'collider' });
-	// NOTE: this will be typed by individual collider
+	// note: this will be typed by individual collider
 	args = model<unknown[]>([]);
 
 	collisionEnter = output<NgtrCollisionEnterPayload>();
@@ -150,9 +150,22 @@ export class NgtrAnyCollider {
 	);
 
 	private readonly selfInteractionGroups = signal<InteractionGroups | undefined>(undefined);
-	private readonly appliedScaleVersion = signal(0);
-	private readonly appliedOrientationVersion = signal(0);
-	private readonly colliderState = signal<NgtrColliderState | null>(null);
+	private readonly appliedTransformVersion = signal(0);
+
+	private readonly colliderState = computed<NgtrColliderState | null>(() => {
+		const collider = this.collider();
+		if (!collider || !this.physics.worldSingleton()) return null;
+
+		const instanceState = getInstanceState(this.objectRef.nativeElement);
+		const parent = instanceState?.parent();
+		if (!parent || !is.three<THREE.Object3D>(parent, 'isObject3D')) return null;
+
+		return this.createColliderState(
+			collider,
+			this.objectRef.nativeElement,
+			this.rigidBody?.objectRef?.nativeElement,
+		);
+	});
 
 	private effectivePosition = computed(() => this.position(), { equal: vec3InputEquals });
 	private effectiveRotation = computed(() => this.rotation(), { equal: eulerInputEquals });
@@ -187,8 +200,7 @@ export class NgtrAnyCollider {
 
 	private readonly effectiveWorldScale = computed<Scale3>(
 		() => {
-			this.appliedScaleVersion();
-			this.appliedOrientationVersion();
+			this.appliedTransformVersion();
 			const parentBody = this.rigidBody?.rigidBody();
 			if (parentBody) {
 				getRigidBodyScaleSignal(parentBody)();
@@ -267,7 +279,7 @@ export class NgtrAnyCollider {
 				applyProps(this.objectRef.nativeElement, { scale: [1, 1, 1] });
 				hadAppliedScale = false;
 			}
-			this.appliedScaleVersion.update((v) => v + 1);
+			this.appliedTransformVersion.update((v) => v + 1);
 		});
 
 		let hadAppliedOrientation = false;
@@ -284,7 +296,7 @@ export class NgtrAnyCollider {
 				applyProps(this.objectRef.nativeElement, { rotation: [0, 0, 0] });
 				hadAppliedOrientation = false;
 			}
-			this.appliedOrientationVersion.update((v) => v + 1);
+			this.appliedTransformVersion.update((v) => v + 1);
 		});
 
 		let hadAppliedUserData = false;
@@ -305,8 +317,15 @@ export class NgtrAnyCollider {
 		});
 
 		effect((onCleanup) => {
-			const cleanup = this.createColliderStateEffect();
-			onCleanup(() => cleanup?.());
+			const state = this.colliderState();
+			if (!state) return;
+
+			this.physics.colliderStates.set(state.collider.handle, state);
+			onCleanup(() => {
+				if (this.physics.colliderStates.get(state.collider.handle) === state) {
+					this.physics.colliderStates.delete(state.collider.handle);
+				}
+			});
 		});
 
 		effect((onCleanup) => {
@@ -324,8 +343,7 @@ export class NgtrAnyCollider {
 
 		effect(() => {
 			const position = this.effectivePosition();
-			this.appliedOrientationVersion();
-			this.appliedScaleVersion();
+			this.appliedTransformVersion();
 			const parentBody = this.rigidBody?.rigidBody();
 			if (parentBody) {
 				getRigidBodyScaleSignal(parentBody)();
@@ -492,47 +510,6 @@ export class NgtrAnyCollider {
 		});
 	}
 
-	private createColliderStateEffect() {
-		const collider = this.collider();
-		if (!collider) {
-			this.colliderState.set(null);
-			return;
-		}
-
-		const worldSingleton = this.physics.worldSingleton();
-		if (!worldSingleton) {
-			this.colliderState.set(null);
-			return;
-		}
-
-		const instanceState = getInstanceState(this.objectRef.nativeElement);
-		if (!instanceState) {
-			this.colliderState.set(null);
-			return;
-		}
-
-		const parent = instanceState.parent();
-		if (!parent || !is.three<THREE.Object3D>(parent, 'isObject3D')) {
-			this.colliderState.set(null);
-			return;
-		}
-
-		const state = this.createColliderState(
-			collider,
-			this.objectRef.nativeElement,
-			this.rigidBody?.objectRef?.nativeElement,
-		);
-		this.physics.colliderStates.set(collider.handle, state);
-		this.colliderState.set(state);
-
-		return () => {
-			this.physics.colliderStates.delete(collider.handle);
-			if (untracked(this.colliderState) === state) {
-				this.colliderState.set(null);
-			}
-		};
-	}
-
 	private createColliderEventsEffect() {
 		const collider = this.collider();
 		if (!collider) return;
@@ -637,24 +614,24 @@ function mergeRigidBodyOptions(value?: Partial<NgtrRigidBodyOptions> | null): Ng
  * ```html
  * <!-- Dynamic rigid body with automatic colliders -->
  * <ngt-object3D rigidBody [position]="[0, 5, 0]">
- *   <ngt-mesh>
- *     <ngt-box-geometry />
- *     <ngt-mesh-standard-material />
- *   </ngt-mesh>
+ *     <ngt-mesh>
+ *         <ngt-box-geometry />
+ *         <ngt-mesh-standard-material />
+ *     </ngt-mesh>
  * </ngt-object3D>
  *
  * <!-- Fixed (static) rigid body -->
  * <ngt-object3D rigidBody="fixed" [position]="[0, -1, 0]">
- *   <ngt-mesh>
- *     <ngt-plane-geometry [args]="[100, 100]" />
- *   </ngt-mesh>
+ *     <ngt-mesh>
+ *         <ngt-plane-geometry *args="[100, 100]" />
+ *     </ngt-mesh>
  * </ngt-object3D>
  *
  * <!-- Kinematic rigid body -->
  * <ngt-object3D rigidBody="kinematicPosition" #kinematicBody="rigidBody">
- *   <ngt-mesh>
- *     <ngt-sphere-geometry />
- *   </ngt-mesh>
+ *     <ngt-mesh>
+ *         <ngt-sphere-geometry />
+ *     </ngt-mesh>
  * </ngt-object3D>
  * ```
  */
@@ -730,7 +707,6 @@ export class NgtrRigidBody {
 	private canSleep = pick(this.options, 'canSleep');
 	private colliders = pick(this.options, 'colliders');
 	private includeInvisible = pick(this.options, 'includeInvisible');
-	private transformState = pick(this.options, 'transformState');
 	private gravityScale = pick(this.options, 'gravityScale');
 	private dominanceGroup = pick(this.options, 'dominanceGroup');
 	private ccd = pick(this.options, 'ccd');
@@ -757,12 +733,10 @@ export class NgtrRigidBody {
 	private physics = inject(NgtrPhysics);
 	private destroyRef = inject(DestroyRef);
 
-	private readonly rigidBodyState = signal<NgtrRigidBodyState | null>(null);
 	private readonly interactionGroupsValue = signal<InteractionGroups | undefined>(undefined);
 	private createdRigidBody: { body: RigidBody; worldSingleton: WorldSingleton } | null = null;
 
 	private bodyType = computed(() => RIGID_BODY_TYPE_MAP[this.type()]);
-	private bodyDesc = computed(() => new RigidBodyDesc(untracked(this.bodyType)).setCanSleep(this.canSleep()));
 	rigidBody = computed(() => {
 		const worldSingleton = this.physics.worldSingleton();
 		if (!worldSingleton) {
@@ -770,14 +744,28 @@ export class NgtrRigidBody {
 			return null;
 		}
 
-		const desc = this.bodyDesc();
+		const desc = new RigidBodyDesc(untracked(this.bodyType)).setCanSleep(this.canSleep());
 		this.retireCurrentRigidBody();
 		const body = worldSingleton.proxy.createRigidBody(desc);
 		this.createdRigidBody = { body, worldSingleton };
 		return body;
 	});
 
-	private childColliderGeometryEntries = computed(() => {
+	private readonly rigidBodyState = computed<NgtrRigidBodyState | null>(() => {
+		const worldSingleton = this.physics.worldSingleton();
+		const body = this.rigidBody();
+		if (!worldSingleton || !body) return null;
+
+		const instanceState = getInstanceState(this.objectRef.nativeElement);
+		const parent = instanceState?.parent();
+		if (!parent || !is.three<THREE.Object3D>(parent, 'isObject3D')) return null;
+
+		const transformState = untracked(this.options).transformState;
+		const state = this.createRigidBodyState(body, this.objectRef.nativeElement);
+		return transformState ? transformState(state) : state;
+	});
+
+	protected childColliderOptions = computed(() => {
 		const colliders = this.colliders();
 
 		// if self colliders is false explicitly, disable auto colliders for this object entirely.
@@ -801,23 +789,7 @@ export class NgtrRigidBody {
 		];
 		if (!parent || !is.three<THREE.Object3D>(parent, 'isObject3D')) return [];
 
-		return createColliderGeometryEntries(
-			this.objectRef.nativeElement,
-			effectiveColliders,
-			this.includeInvisible(),
-			true,
-		);
-	});
-
-	protected childColliderOptions = computed(() => {
-		const entries = this.childColliderGeometryEntries();
-		if (!entries.length) return [];
-
-		const colliderOptions = resolveColliderOptions(undefined, this.options(), { stripParentMass: true });
-		return entries.map((entry) => ({
-			...entry,
-			colliderOptions: { ...colliderOptions },
-		}));
+		return createColliderGeometryEntries(this.objectRef.nativeElement, effectiveColliders, this.includeInvisible());
 	});
 
 	constructor() {
@@ -828,8 +800,15 @@ export class NgtrRigidBody {
 		});
 
 		effect((onCleanup) => {
-			const cleanup = this.createRigidBodyStateEffect();
-			onCleanup(() => cleanup?.());
+			const state = this.rigidBodyState();
+			if (!state) return;
+
+			this.physics.rigidBodyStates.set(state.rigidBody.handle, state);
+			onCleanup(() => {
+				if (this.physics.rigidBodyStates.get(state.rigidBody.handle) === state) {
+					this.physics.rigidBodyStates.delete(state.rigidBody.handle);
+				}
+			});
 		});
 
 		effect((onCleanup) => {
@@ -844,7 +823,7 @@ export class NgtrRigidBody {
 			publishRigidBodyInteractionGroups(body, groups);
 		});
 
-		// Position channel
+		// position channel
 		let lastPosHandle: number | undefined;
 		let hadAppliedPosition = false;
 		let hasLastPosition = false;
@@ -878,7 +857,7 @@ export class NgtrRigidBody {
 			}
 		});
 
-		// Orientation channel
+		// orientation channel
 		let lastOrientHandle: number | undefined;
 		let hadAppliedOrientation = false;
 		let hasLastOrientation = false;
@@ -929,7 +908,7 @@ export class NgtrRigidBody {
 			}
 		});
 
-		// Scale channel
+		// scale channel
 		let hadAppliedScale = false;
 		let hasLastScale = false;
 		let lastScale: NgtVector3 | undefined;
@@ -968,7 +947,7 @@ export class NgtrRigidBody {
 			}
 		});
 
-		// UserData channel
+		// userData channel
 		let hadAppliedUserData = false;
 		effect(() => {
 			const body = this.rigidBody();
@@ -988,7 +967,7 @@ export class NgtrRigidBody {
 			}
 		});
 
-		// Linear velocity channel
+		// linear velocity channel
 		let lastLinvelHandle: number | undefined;
 		effect(() => {
 			const body = this.rigidBody();
@@ -1005,7 +984,7 @@ export class NgtrRigidBody {
 			body.setLinvel({ x: linearVelocity[0], y: linearVelocity[1], z: linearVelocity[2] }, true);
 		});
 
-		// Angular velocity channel
+		// angular velocity channel
 		let lastAngvelHandle: number | undefined;
 		effect(() => {
 			const body = this.rigidBody();
@@ -1022,7 +1001,7 @@ export class NgtrRigidBody {
 			body.setAngvel({ x: angularVelocity[0], y: angularVelocity[1], z: angularVelocity[2] }, true);
 		});
 
-		// Gravity scale
+		// gravity scale
 		effect(() => {
 			const body = this.rigidBody();
 			const gravityScale = this.gravityScale();
@@ -1030,18 +1009,18 @@ export class NgtrRigidBody {
 			body.setGravityScale(gravityScale, false);
 		});
 
-		// Additional solver iterations
+		// additional solver iterations
 		this.syncOptionalRigidBodyOption(this.additionalSolverIterations, 0, (body, value) =>
 			body.setAdditionalSolverIterations(value),
 		);
 
-		// Linear damping
+		// linear damping
 		this.syncOptionalRigidBodyOption(this.linearDamping, 0, (body, value) => body.setLinearDamping(value));
 
-		// Angular damping
+		// angular damping
 		this.syncOptionalRigidBodyOption(this.angularDamping, 0, (body, value) => body.setAngularDamping(value));
 
-		// Dominance group
+		// dominance group
 		effect(() => {
 			const body = this.rigidBody();
 			const dominanceGroup = this.dominanceGroup();
@@ -1049,7 +1028,7 @@ export class NgtrRigidBody {
 			body.setDominanceGroup(dominanceGroup);
 		});
 
-		// Enabled rotations (atomically combines lockRotations and enabledRotations)
+		// enabled rotations (atomically combines lockRotations and enabledRotations)
 		let lastEnabledRotHandle: number | undefined;
 		effect(() => {
 			const body = this.rigidBody();
@@ -1064,7 +1043,7 @@ export class NgtrRigidBody {
 			body.setEnabledRotations(x, y, z, !isInitial);
 		});
 
-		// Enabled translations (atomically combines lockTranslations and enabledTranslations)
+		// enabled translations (atomically combines lockTranslations and enabledTranslations)
 		let lastEnabledTransHandle: number | undefined;
 		effect(() => {
 			const body = this.rigidBody();
@@ -1079,7 +1058,7 @@ export class NgtrRigidBody {
 			body.setEnabledTranslations(x, y, z, !isInitial);
 		});
 
-		// CCD
+		// ccd
 		effect(() => {
 			const body = this.rigidBody();
 			const ccd = this.ccd();
@@ -1087,7 +1066,7 @@ export class NgtrRigidBody {
 			body.enableCcd(ccd);
 		});
 
-		// Soft CCD prediction
+		// soft ccd prediction
 		effect(() => {
 			const body = this.rigidBody();
 			const softCcdPrediction = this.softCcdPrediction();
@@ -1095,7 +1074,7 @@ export class NgtrRigidBody {
 			body.setSoftCcdPrediction(softCcdPrediction);
 		});
 
-		// Body type
+		// body type
 		let lastBodyTypeHandle: number | undefined;
 		effect(() => {
 			const body = this.rigidBody();
@@ -1158,46 +1137,6 @@ export class NgtrRigidBody {
 		});
 	}
 
-	private createRigidBodyStateEffect() {
-		const worldSingleton = this.physics.worldSingleton();
-		if (!worldSingleton) {
-			this.rigidBodyState.set(null);
-			return;
-		}
-
-		const body = this.rigidBody();
-		if (!body) {
-			this.rigidBodyState.set(null);
-			return;
-		}
-
-		const transformState = untracked(this.transformState);
-
-		const instanceState = getInstanceState(this.objectRef.nativeElement);
-		if (!instanceState) {
-			this.rigidBodyState.set(null);
-			return;
-		}
-
-		const parent = instanceState.parent();
-		if (!parent || !is.three<THREE.Object3D>(parent, 'isObject3D')) {
-			this.rigidBodyState.set(null);
-			return;
-		}
-
-		const state = this.createRigidBodyState(body, this.objectRef.nativeElement);
-		const finalState = transformState ? transformState(state) : state;
-		this.physics.rigidBodyStates.set(body.handle, finalState);
-		this.rigidBodyState.set(finalState);
-
-		return () => {
-			this.physics.rigidBodyStates.delete(body.handle);
-			if (untracked(this.rigidBodyState) === finalState) {
-				this.rigidBodyState.set(null);
-			}
-		};
-	}
-
 	private createRigidBodyEventsEffect() {
 		const worldSingleton = this.physics.worldSingleton();
 		if (!worldSingleton) return;
@@ -1228,31 +1167,21 @@ export class NgtrRigidBody {
 		};
 	}
 
-	private createRigidBodyState(
-		rigidBody: RigidBody,
-		object: Object3D,
-		setMatrix?: (matrix: THREE.Matrix4) => void,
-		getMatrix?: (matrix: THREE.Matrix4) => THREE.Matrix4,
-		worldScale?: THREE.Vector3,
-		meshType: NgtrRigidBodyState['meshType'] = 'mesh',
-	) {
+	private createRigidBodyState(rigidBody: RigidBody, object: Object3D): NgtrRigidBodyState {
 		object.updateWorldMatrix(true, false);
 		const invertedWorldMatrix = object.parent!.matrixWorld.clone().invert();
-		const scale =
-			worldScale || getSignedWorldScale(object, getScaleFreeWorldQuaternion(object, _rotation), _scale).clone();
+		const scale = getSignedWorldScale(object, getScaleFreeWorldQuaternion(object, _rotation), _scale).clone();
 		return {
 			object,
 			rigidBody,
 			invertedWorldMatrix,
-			setMatrix: setMatrix
-				? setMatrix
-				: (matrix: THREE.Matrix4) => {
-						object.matrix.copy(matrix);
-					},
-			getMatrix: getMatrix ? getMatrix : (matrix: THREE.Matrix4) => matrix.copy(object.matrix),
+			setMatrix: (matrix: THREE.Matrix4) => {
+				object.matrix.copy(matrix);
+			},
+			getMatrix: (matrix: THREE.Matrix4) => matrix.copy(object.matrix),
 			scale,
 			isSleeping: false,
-			meshType,
+			meshType: 'mesh',
 		};
 	}
 }

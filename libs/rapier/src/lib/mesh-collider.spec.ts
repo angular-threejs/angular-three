@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, CUSTOM_ELEMENTS_SCHEMA, signal, viewChild } from '@angular/core';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { extend } from 'angular-three';
+import { extend, NgtArgs } from 'angular-three';
 import * as THREE from 'three';
 import { NgtrInstancedRigidBodies, NgtrInstancedRigidBodyOptions } from './instanced-rigid-bodies';
 import { NgtrMeshCollider } from './mesh-collider';
 import { NgtrPhysics } from './physics';
 import { NgtrRigidBody, rigidBodyDefaultOptions } from './rigid-body';
 import { mountRapierScene } from './test-utils';
-import type { NgtrRigidBodyAutoCollider, NgtrRigidBodyOptions } from './types';
+import type { NgtrRigidBodyOptions } from './types';
 
 extend({
 	Mesh: THREE.Mesh,
@@ -21,8 +21,8 @@ extend({
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody #body="rigidBody" [options]="rigidBodyOptions()">
-					<ngt-object3D [meshCollider]="meshColliderType()" [userData]="{ custom: true }">
+				<ngt-object3D rigidBody [options]="rigidBodyOptions">
+					<ngt-object3D meshCollider="trimesh" [userData]="{ custom: true }">
 						<ngt-mesh>
 							<ngt-box-geometry />
 						</ngt-mesh>
@@ -36,8 +36,7 @@ extend({
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class SingleMeshColliderScene {
-	rigidBodyOptions = signal<Readonly<Partial<NgtrRigidBodyOptions>>>(Object.freeze({}));
-	meshColliderType = signal<NgtrRigidBodyAutoCollider>('trimesh');
+	readonly rigidBodyOptions: Readonly<Partial<NgtrRigidBodyOptions>> = Object.freeze({});
 	body = viewChild(NgtrRigidBody);
 }
 
@@ -45,14 +44,14 @@ class SingleMeshColliderScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody #body="rigidBody">
-					<ngt-object3D [meshCollider]="'cuboid'">
+				<ngt-object3D rigidBody>
+					<ngt-object3D meshCollider="cuboid">
 						<ngt-mesh>
 							<ngt-box-geometry />
 						</ngt-mesh>
-						<ngt-object3D [meshCollider]="'ball'">
-							<ngt-mesh [position]="[3, 0, 0]">
-								<ngt-sphere-geometry [args]="[0.5]" />
+						<ngt-object3D meshCollider="ball">
+							<ngt-mesh [position.x]="3">
+								<ngt-sphere-geometry *args="[0.5]" />
 							</ngt-mesh>
 						</ngt-object3D>
 					</ngt-object3D>
@@ -60,7 +59,7 @@ class SingleMeshColliderScene {
 			</ng-template>
 		</ngtr-physics>
 	`,
-	imports: [NgtrPhysics, NgtrRigidBody, NgtrMeshCollider],
+	imports: [NgtArgs, NgtrPhysics, NgtrRigidBody, NgtrMeshCollider],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -72,7 +71,7 @@ class NestedMeshColliderScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody #body="rigidBody" [options]="{ colliders: false }">
+				<ngt-object3D rigidBody [options]="{ colliders: false }">
 					<ngt-object3D [meshCollider]="false">
 						<ngt-mesh>
 							<ngt-box-geometry />
@@ -94,9 +93,9 @@ class DisabledMeshColliderScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody #body="rigidBody" [options]="frozenBodyOptions">
+				<ngt-object3D rigidBody [options]="frozenBodyOptions">
 					@if (showMeshCollider()) {
-						<ngt-object3D [meshCollider]="'trimesh'">
+						<ngt-object3D meshCollider="trimesh">
 							<ngt-mesh>
 								<ngt-box-geometry />
 							</ngt-mesh>
@@ -104,13 +103,9 @@ class DisabledMeshColliderScene {
 					}
 				</ngt-object3D>
 
-				<ngt-object3D
-					[instancedRigidBodies]="instances"
-					[options]="frozenOptions"
-					#instanced="instancedRigidBodies"
-				>
+				<ngt-object3D [instancedRigidBodies]="instances" [options]="frozenOptions">
 					@if (showInstancedMesh()) {
-						<ngt-instanced-mesh [count]="instances.length">
+						<ngt-instanced-mesh *args="[undefined, undefined, instances.length]">
 							<ngt-box-geometry />
 						</ngt-instanced-mesh>
 					}
@@ -118,7 +113,7 @@ class DisabledMeshColliderScene {
 			</ng-template>
 		</ngtr-physics>
 	`,
-	imports: [NgtrPhysics, NgtrRigidBody, NgtrMeshCollider, NgtrInstancedRigidBodies],
+	imports: [NgtArgs, NgtrPhysics, NgtrRigidBody, NgtrMeshCollider, NgtrInstancedRigidBodies],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -147,8 +142,8 @@ class FrozenInstancedOptionsScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody #body="rigidBody" [scale]="bodyScale()">
-					<ngt-mesh [geometry]="offCenterBox" [rotation]="[0, 0, halfPi]" />
+				<ngt-object3D rigidBody [scale]="bodyScale()">
+					<ngt-mesh [geometry]="offCenterBox" [rotation.z]="halfPi" />
 				</ngt-object3D>
 			</ng-template>
 		</ngtr-physics>
@@ -208,7 +203,7 @@ describe(NgtrMeshCollider.name, () => {
 		const rigidBody = scene.body()!;
 		const instanced = scene.instanced()!;
 
-		// BEFORE collider generation
+		// before collider generation
 		expect(rigidBody.rigidBody()!.numColliders()).toBe(0);
 		expect(instanced.rigidBodyRefs()).toHaveLength(0);
 
@@ -220,12 +215,12 @@ describe(NgtrMeshCollider.name, () => {
 		expect(rigidBodyOptionsBefore.colliders).toBeUndefined();
 		expect(instancedOptionsBefore.colliders).toBeUndefined();
 
-		// Trigger collider generation for both NgtrMeshCollider and NgtrInstancedRigidBodies
+		// trigger collider generation for both NgtrMeshCollider and NgtrInstancedRigidBodies
 		scene.showMeshCollider.set(true);
 		scene.showInstancedMesh.set(true);
 		await mounted.flush();
 
-		// AFTER collider generation
+		// after collider generation
 		expect(rigidBody.rigidBody()!.numColliders()).toBe(1);
 		expect(rigidBody.rigidBody()!.collider(0).shapeType()).toBe(RAPIER.ShapeType.TriMesh);
 		expect(instanced.rigidBodyRefs()).toHaveLength(2);
@@ -234,7 +229,7 @@ describe(NgtrMeshCollider.name, () => {
 			expect(rb.options().colliders).toBeUndefined();
 		}
 
-		// Resolved directive options() objects must never have been mutated in place
+		// resolved directive options() objects must never have been mutated in place
 		expect(rigidBodyOptionsBefore.colliders).toBeUndefined();
 		expect(rigidBody.options().colliders).toBeUndefined();
 		expect(rigidBodyOptionsBefore).toEqual(rigidBodySnapshotBefore);
@@ -243,7 +238,7 @@ describe(NgtrMeshCollider.name, () => {
 		expect(instanced.options().colliders).toBeUndefined();
 		expect(instancedOptionsBefore).toEqual(instancedSnapshotBefore);
 
-		// Caller's frozen inputs remain untouched
+		// caller's frozen inputs remain untouched
 		expect(scene.frozenBodyOptions.colliders).toBeUndefined();
 		expect(scene.frozenOptions.colliders).toBeUndefined();
 	});
@@ -267,7 +262,7 @@ describe(NgtrMeshCollider.name, () => {
 		expect(halfExtents1.y).toBeCloseTo(0.5, 4);
 		expect(halfExtents1.z).toBeCloseTo(0.5, 4);
 
-		// Scale parent rigidBody by [2, 2, 2]: offset & halfExtents should scale by 2x (NOT 4x!)
+		// scale parent rigidBody by [2, 2, 2]: offset & halfExtents should scale by 2x (not 4x)
 		scene.bodyScale.set([2, 2, 2]);
 		await mounted.flush();
 

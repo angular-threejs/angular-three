@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { beforeRender, extend } from 'angular-three';
 import * as THREE from 'three';
-import { BufferGeometry, Group, LineBasicMaterial, LineSegments } from 'three';
+import { BufferGeometry, LineBasicMaterial, LineSegments } from 'three';
 import { NgtrPhysics } from './physics';
 
 /**
@@ -22,21 +22,19 @@ import { NgtrPhysics } from './physics';
  * @example
  * ```html
  * <ngtr-physics [options]="{ debug: true }">
- *   <ng-template>
- *     <!-- Your physics scene -->
- *   </ng-template>
+ *     <ng-template>
+ *         <!-- your physics scene -->
+ *     </ng-template>
  * </ngtr-physics>
  * ```
  */
 @Component({
 	selector: 'ngtr-debug',
 	template: `
-		<ngt-group>
-			<ngt-line-segments #lineSegments [frustumCulled]="false">
-				<ngt-line-basic-material color="white" vertexColors />
-				<ngt-buffer-geometry />
-			</ngt-line-segments>
-		</ngt-group>
+		<ngt-line-segments #lineSegments [frustumCulled]="false">
+			<ngt-line-basic-material color="white" vertexColors />
+			<ngt-buffer-geometry />
+		</ngt-line-segments>
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,7 +45,7 @@ export class NgtrDebug {
 	private currentGeometry: THREE.BufferGeometry | null = null;
 
 	constructor() {
-		extend({ Group, LineSegments, LineBasicMaterial, BufferGeometry });
+		extend({ LineSegments, LineBasicMaterial, BufferGeometry });
 
 		inject(DestroyRef).onDestroy(() => {
 			this.currentGeometry?.dispose();

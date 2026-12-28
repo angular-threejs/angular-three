@@ -145,13 +145,9 @@ class BeforeStepProbe {
 	template: `
 		<ngtr-physics [options]="{ paused: true, timeStep: 1 / 60 }">
 			<ng-template>
-				<test-before-step-probe #probe />
-				<ngt-object3D rigidBody #body="rigidBody" [position]="[0, 10, 0]" [options]="bodyOptions()">
-					<ngt-object3D
-						[capsuleCollider]="[0.35, 0.3]"
-						#capsule="capsuleCollider"
-						[options]="{ friction: -0.5, contactSkin: 0 }"
-					/>
+				<test-before-step-probe />
+				<ngt-object3D rigidBody [position]="[0, 10, 0]" [options]="bodyOptions()">
+					<ngt-object3D [capsuleCollider]="[0.35, 0.3]" [options]="{ friction: -0.5, contactSkin: 0 }" />
 				</ngt-object3D>
 			</ng-template>
 		</ngtr-physics>
@@ -182,7 +178,7 @@ class EcctrlCapsuleContractScene {
 					[rigidBodyOptions]="hostOptions()"
 				>
 					<ngt-object3D [capsuleCollider]="[0.5, 0.25]" #projectedCapsule="capsuleCollider" />
-					<ngt-object3D [meshCollider]="'cuboid'">
+					<ngt-object3D meshCollider="cuboid">
 						<ngt-mesh>
 							<ngt-box-geometry />
 						</ngt-mesh>
@@ -246,14 +242,14 @@ describe('ecctrl real-WASM contracts', () => {
 		expect(capsule.friction()).toBeCloseTo(-0.5, 5);
 		expect(capsule.contactSkin()).toBeCloseTo(0, 5);
 
-		// Build live velocity via simulation steps
+		// build live velocity via simulation steps
 		for (let i = 0; i < 6; i++) {
 			mounted.physics.step(1 / 60);
 		}
 		const liveVy = body.linvel().y;
 		expect(liveVy).toBeLessThan(0);
 
-		// Imperatively disable the body, then update parent bodyOptions
+		// imperatively disable the body, then update parent bodyOptions
 		body.setEnabled(false);
 		expect(body.isEnabled()).toBe(false);
 
@@ -276,11 +272,11 @@ describe('ecctrl real-WASM contracts', () => {
 		destroyScene = mounted.destroy;
 		const scene = mounted.sceneGraphComponentRef.instance;
 
-		// While rigidBody() is null, projected collider must wait and not attach detached
+		// while rigidBody() is null, projected collider must wait and not attach detached
 		expect(scene.host()!.rigidBody()).toBeNull();
 		expect(scene.projectedCapsule()!.collider()).toBeNull();
 
-		// Now expose rigidBody()
+		// now expose rigidBody()
 		scene.bodyReady.set(true);
 		await mounted.flush();
 
@@ -293,7 +289,7 @@ describe('ecctrl real-WASM contracts', () => {
 		expect(capsule.friction()).toBeCloseTo(0.73, 5);
 		expect(capsule.restitution()).toBeCloseTo(0.4, 5);
 
-		// Verify ecctrl-vehicle.spec.ts:216 contract on NgtrMeshCollider.childColliderOptions()
+		// verify ecctrl-vehicle.spec.ts:216 contract on NgtrMeshCollider.childColliderOptions()
 		const meshCollider = scene.projectedMesh()!;
 		const childColliderOptions = (
 			meshCollider as unknown as {
@@ -303,7 +299,7 @@ describe('ecctrl real-WASM contracts', () => {
 		expect(childColliderOptions).toHaveLength(1);
 		expect(childColliderOptions[0].colliderOptions).toMatchObject({ friction: 0.73, restitution: 0.4 });
 
-		// React to parent scale (via WeakMap) and parent options updates
+		// react to parent scale (via WeakMap) and parent options updates
 		scene.hostScale.set([2, 3, 2]);
 		scene.hostOptions.set({ colliders: false, friction: 0.35, restitution: 0.85 });
 		await mounted.flush();

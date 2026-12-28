@@ -60,7 +60,7 @@ describe(NgtrDebug.name, () => {
 		const declarativeGeomDispose = vi.spyOn(declarativeGeometry, 'dispose');
 		const declarativeMatDispose = vi.spyOn(declarativeMaterial, 'dispose');
 
-		// Frame 1: creates imperative BufferGeometry from real WASM debugRender() and does NOT dispose declarative geometry
+		// frame 1: creates imperative BufferGeometry from real WASM debugRender() and does NOT dispose declarative geometry
 		await mounted.advance(1, 1 / 60);
 		const frame1Geometry = lineSegments!.geometry;
 		expect(frame1Geometry).not.toBe(declarativeGeometry);
@@ -69,7 +69,7 @@ describe(NgtrDebug.name, () => {
 
 		const frame1Dispose = vi.spyOn(frame1Geometry, 'dispose');
 
-		// Frame 2: disposes Frame 1's imperative geometry and replaces it with Frame 2's geometry
+		// frame 2: disposes frame 1's imperative geometry and replaces it with frame 2's geometry
 		await mounted.advance(1, 1 / 60);
 		const frame2Geometry = lineSegments!.geometry;
 		expect(frame2Geometry).not.toBe(frame1Geometry);
@@ -79,12 +79,12 @@ describe(NgtrDebug.name, () => {
 
 		const frame2Dispose = vi.spyOn(frame2Geometry, 'dispose');
 
-		// Destroy NgtrDebug by toggling debug -> false
+		// destroy NgtrDebug by toggling debug -> false
 		mounted.sceneGraphComponentRef.instance.physicsOptions.set({ paused: true, debug: false });
 		await mounted.flush();
 
 		expect(frame2Dispose).toHaveBeenCalledOnce();
-		// Declarative material may be disposed once by Angular Three's renderer, NEVER double-disposed by NgtrDebug
+		// declarative material may be disposed once by Angular Three's renderer, never double-disposed by NgtrDebug
 		expect(declarativeMatDispose.mock.calls.length).toBeLessThanOrEqual(1);
 	});
 });

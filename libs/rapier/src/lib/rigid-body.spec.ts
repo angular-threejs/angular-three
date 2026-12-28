@@ -7,7 +7,7 @@ import {
 	viewChild,
 } from '@angular/core';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { extend, getInstanceState, NgtEuler, NgtInstanceNode, NgtQuaternion, NgtVector3 } from 'angular-three';
+import { extend, getInstanceState, NgtArgs, NgtEuler, NgtInstanceNode, NgtQuaternion, NgtVector3 } from 'angular-three';
 import * as THREE from 'three';
 import { NgtrBallCollider, NgtrCuboidCollider } from './colliders';
 import { NgtrInstancedRigidBodies, NgtrInstancedRigidBodyOptions } from './instanced-rigid-bodies';
@@ -29,11 +29,9 @@ extend({
 			<ng-template>
 				<ngt-object3D
 					rigidBody
-					#body="rigidBody"
 					[position]="position()"
 					[rotation]="rotation()"
 					[quaternion]="quaternion()"
-					[scale]="scale()"
 					[userData]="userData()"
 					[options]="options()"
 				>
@@ -52,7 +50,6 @@ class ReactiveRigidBodyScene {
 	position = signal<NgtVector3 | undefined>([0, 10, 0]);
 	rotation = signal<NgtEuler | undefined>(undefined);
 	quaternion = signal<NgtQuaternion | undefined>(undefined);
-	scale = signal<NgtVector3 | undefined>([1, 1, 1]);
 	userData = signal<Record<string, unknown> | undefined>({ tag: 'initial' });
 	options = signal<Partial<NgtrRigidBodyOptions>>({});
 	body = viewChild(NgtrRigidBody);
@@ -68,11 +65,7 @@ class ReactiveRigidBodyScene {
 					</ngt-object3D>
 				</ngt-group>
 
-				<ngt-object3D
-					rigidBody
-					#optionsPosFallback="rigidBody"
-					[options]="{ position: [5, 5, 5] }"
-				>
+				<ngt-object3D rigidBody #optionsPosFallback="rigidBody" [options]="{ position: [5, 5, 5] }">
 					<ngt-mesh><ngt-box-geometry /></ngt-mesh>
 				</ngt-object3D>
 
@@ -101,7 +94,13 @@ class PositionPrecedenceScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody #body="rigidBody" [position]="[0, 10, 0]" [scale]="scale()" [options]="{ colliders: false }">
+				<ngt-object3D
+					rigidBody
+					#body="rigidBody"
+					[position]="[0, 10, 0]"
+					[scale]="scale()"
+					[options]="{ colliders: false }"
+				>
 					<ngt-object3D [cuboidCollider]="[0.5, 0.5, 0.5]" #cuboid="cuboidCollider" />
 				</ngt-object3D>
 			</ng-template>
@@ -121,15 +120,15 @@ class ScaleUpdateScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D [instancedRigidBodies]="instances" [options]="sharedOptions()" #instanced="instancedRigidBodies">
-					<ngt-instanced-mesh [count]="instances.length">
+				<ngt-object3D [instancedRigidBodies]="instances" [options]="sharedOptions()">
+					<ngt-instanced-mesh *args="[undefined, undefined, instances.length]">
 						<ngt-box-geometry />
 					</ngt-instanced-mesh>
 				</ngt-object3D>
 			</ng-template>
 		</ngtr-physics>
 	`,
-	imports: [NgtrPhysics, NgtrInstancedRigidBodies],
+	imports: [NgtArgs, NgtrPhysics, NgtrInstancedRigidBodies],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -147,8 +146,8 @@ class InstancedReactiveOptionsScene {
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
 				<ngt-object3D rigidBody #body="rigidBody" [options]="options()">
-					<ngt-object3D [cuboidCollider]="[0.5, 0.5, 0.5]" [position]="[-1, 0, 0]" #colA="cuboidCollider" />
-					<ngt-object3D [ballCollider]="[0.5]" [position]="[1, 0, 0]" #colB="ballCollider" />
+					<ngt-object3D [cuboidCollider]="[0.5, 0.5, 0.5]" [position]="[-1, 0, 0]" />
+					<ngt-object3D [ballCollider]="[0.5]" [position]="[1, 0, 0]" />
 				</ngt-object3D>
 			</ng-template>
 		</ngtr-physics>
@@ -160,15 +159,13 @@ class InstancedReactiveOptionsScene {
 class MultiColliderRecreationScene {
 	options = signal<Partial<NgtrRigidBodyOptions>>({ colliders: false, canSleep: true });
 	body = viewChild(NgtrRigidBody);
-	colA = viewChild<NgtrCuboidCollider>('colA');
-	colB = viewChild<NgtrBallCollider>('colB');
 }
 
 @Component({
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-group #targetParent [position]="[10, 0, 0]" />
+				<ngt-group #targetParent [position.x]="10" />
 				<ngt-box-geometry attach="none">
 					<ngt-object3D
 						rigidBody
@@ -254,7 +251,7 @@ describe(NgtrRigidBody.name, () => {
 		const rb = scene.body()!;
 		const body = rb.rigidBody()!;
 
-		// Step so the body falls away from spawn (y=10) and syncs object.position
+		// step so the body falls away from spawn (y=10) and syncs object.position
 		for (let i = 0; i < 10; i++) {
 			mounted.physics.step(1 / 60);
 		}
@@ -278,7 +275,7 @@ describe(NgtrRigidBody.name, () => {
 		const scene = mounted.sceneGraphComponentRef.instance;
 		const body = scene.body()!.rigidBody()!;
 
-		// Reactive [position]
+		// reactive [position]
 		body.sleep();
 		expect(body.isSleeping()).toBe(true);
 		scene.position.set([4, 2, -3]);
@@ -289,7 +286,7 @@ describe(NgtrRigidBody.name, () => {
 		expect(body.translation().y).toBeCloseTo(2, 4);
 		expect(body.translation().z).toBeCloseTo(-3, 4);
 
-		// Reactive [rotation]
+		// reactive [rotation]
 		body.sleep();
 		expect(body.isSleeping()).toBe(true);
 		scene.rotation.set([0, Math.PI / 2, 0]);
@@ -300,7 +297,7 @@ describe(NgtrRigidBody.name, () => {
 		expect(Math.abs(body.rotation().y)).toBeCloseTo(Math.abs(expectedFromEuler.y), 4);
 		expect(Math.abs(body.rotation().w)).toBeCloseTo(Math.abs(expectedFromEuler.w), 4);
 
-		// Reactive [quaternion]
+		// reactive [quaternion]
 		body.sleep();
 		expect(body.isSleeping()).toBe(true);
 		const targetQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 3);
@@ -359,7 +356,7 @@ describe(NgtrRigidBody.name, () => {
 		expect(he.y).toBeCloseTo(1.5, 4);
 		expect(he.z).toBeCloseTo(2, 4);
 
-		// Must NOT have teleported back to spawn y=10
+		// must not have teleported back to spawn y=10
 		expect(body.translation().y).toBeCloseTo(fallenY, 4);
 	});
 
@@ -402,7 +399,7 @@ describe(NgtrRigidBody.name, () => {
 		const scene = mounted.sceneGraphComponentRef.instance;
 		const body = scene.body()!.rigidBody()!;
 
-		// Lock rotations and translations
+		// lock rotations and translations
 		scene.options.set({ lockRotations: true, lockTranslations: true });
 		await mounted.flush();
 
@@ -412,7 +409,7 @@ describe(NgtrRigidBody.name, () => {
 		expect(body.linvel().x).toBeCloseTo(0, 5);
 		expect(body.angvel().y).toBeCloseTo(0, 5);
 
-		// Clear lockRotations/lockTranslations back to undefined -> body unlocks
+		// clear lockRotations/lockTranslations back to undefined -> body unlocks
 		scene.options.set({});
 		await mounted.flush();
 
@@ -425,13 +422,13 @@ describe(NgtrRigidBody.name, () => {
 		const liveVx = body.linvel().x;
 		const liveWy = body.angvel().y;
 
-		// Passing a fresh equal [0, 0, 0] tuple reference does NOT clobber live velocity
+		// passing a fresh equal [0, 0, 0] tuple reference does not clobber live velocity
 		scene.options.set({ linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] });
 		await mounted.flush();
 		expect(body.linvel().x).toBeCloseTo(liveVx, 5);
 		expect(body.angvel().y).toBeCloseTo(liveWy, 5);
 
-		// Updating to a new non-zero tuple DOES apply the new velocity
+		// updating to a new non-zero tuple applies the new velocity
 		scene.options.set({ linearVelocity: [1, 2, 3], angularVelocity: [0.5, 0.25, 0.1] });
 		await mounted.flush();
 		expect(body.linvel().x).toBeCloseTo(1, 5);
@@ -472,13 +469,13 @@ describe(NgtrRigidBody.name, () => {
 		const body = rb.rigidBody()!;
 		const collider = scene.standaloneCollider()!.collider()!;
 
-		// Initially mounted under a non-Object3D parent: not registered yet
+		// initially mounted under a non-Object3D parent: not registered yet
 		expect(rb.objectRef.nativeElement.parent).toBeNull();
 		expect(mounted.physics.rigidBodyStates.has(body.handle)).toBe(false);
 		expect(mounted.physics.colliderStates.has(collider.handle)).toBe(false);
 		expect(body.numColliders()).toBe(0);
 
-		// Lazily attach both objects under targetParent at [10, 0, 0]
+		// lazily attach both objects under targetParent at [10, 0, 0]
 		const parentGroup = scene.targetParent()!.nativeElement;
 		const bodyObj = rb.objectRef.nativeElement;
 		const colliderObj = scene.standaloneColliderObj()!.nativeElement;
@@ -491,7 +488,7 @@ describe(NgtrRigidBody.name, () => {
 		getInstanceState(colliderObj)!.setParent(parentNode);
 		await mounted.flush();
 
-		// Both states now register and sync initial world pose & options
+		// both states now register and sync initial world pose & options
 		expect(mounted.physics.rigidBodyStates.has(body.handle)).toBe(true);
 		expect(mounted.physics.colliderStates.has(collider.handle)).toBe(true);
 
@@ -541,7 +538,7 @@ describe(NgtrRigidBody.name, () => {
 		const scene = mounted.sceneGraphComponentRef.instance;
 		const body = scene.body()!.rigidBody()!;
 
-		// Translations: lockTranslations wins over enabledTranslations
+		// translations: lockTranslations wins over enabledTranslations
 		scene.options.set({ gravityScale: 0, lockTranslations: true });
 		await mounted.flush();
 		scene.options.set({ gravityScale: 0, lockTranslations: true, enabledTranslations: [true, false, false] });
@@ -551,7 +548,7 @@ describe(NgtrRigidBody.name, () => {
 		mounted.physics.step(1 / 60);
 		expect(body.linvel().x).toBeCloseTo(0, 5);
 
-		// Clearing lockTranslations while keeping enabledTranslations unlocks X only
+		// clearing lockTranslations while keeping enabledTranslations unlocks X only
 		scene.options.set({ gravityScale: 0, lockTranslations: undefined, enabledTranslations: [true, false, false] });
 		await mounted.flush();
 
@@ -561,7 +558,7 @@ describe(NgtrRigidBody.name, () => {
 		expect(body.linvel().y).toBeCloseTo(0, 5);
 		expect(body.linvel().z).toBeCloseTo(0, 5);
 
-		// Rotations: lockRotations wins over enabledRotations
+		// rotations: lockRotations wins over enabledRotations
 		scene.options.set({ gravityScale: 0, lockRotations: true });
 		await mounted.flush();
 		scene.options.set({ gravityScale: 0, lockRotations: true, enabledRotations: [true, false, false] });
@@ -571,7 +568,7 @@ describe(NgtrRigidBody.name, () => {
 		mounted.physics.step(1 / 60);
 		expect(body.angvel().x).toBeCloseTo(0, 5);
 
-		// Clearing lockRotations while keeping enabledRotations unlocks X only
+		// clearing lockRotations while keeping enabledRotations unlocks X only
 		scene.options.set({ gravityScale: 0, lockRotations: undefined, enabledRotations: [true, false, false] });
 		await mounted.flush();
 

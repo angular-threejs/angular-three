@@ -110,8 +110,8 @@ export class NgtrPhysicsFallback {
 			}
 
 			<ngtr-frame-stepper
-				[ready]="ready()"
-				[stepFn]="automaticStep.bind(this)"
+				[ready]="true"
+				[stepFn]="stepCallback"
 				[type]="updateLoop()"
 				[updatePriority]="updatePriority()"
 			/>
@@ -160,7 +160,6 @@ export class NgtrPhysics {
 	/** The loaded Rapier module, null if not yet loaded */
 	rapier = this.rapierConstruct.asReadonly();
 
-	protected ready = computed(() => !!this.rapier());
 	/** Singleton proxy to the Rapier physics world */
 	worldSingleton = computed(() => {
 		const rapier = this.rapier();
@@ -255,6 +254,8 @@ export class NgtrPhysics {
 		if (!Number.isFinite(delta) || delta <= 0) return;
 		this.internalStep(delta);
 	}
+
+	protected readonly stepCallback = (delta: number) => this.automaticStep(delta);
 
 	/** Advances from the configured frame loop while respecting `paused`. */
 	protected automaticStep(delta: number) {

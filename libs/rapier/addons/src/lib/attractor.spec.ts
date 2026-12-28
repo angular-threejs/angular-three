@@ -113,12 +113,12 @@ describe('NgtrAttractor & attractorDebug (H7)', () => {
 				? vi.spyOn(normalsHelper as unknown as { dispose: () => void }, 'dispose')
 				: vi.spyOn(normalsHelper!.geometry, 'dispose');
 
-		// While debug is true, beforeRender syncs mesh position and updates normalsHelper
+		// while debug is true, beforeRender syncs mesh position and updates normalsHelper
 		await mounted.advance(1, 1 / 60);
 		expect(mesh!.position.toArray()).toEqual([3, 4, 5]);
 		expect(helperUpdate).toHaveBeenCalledOnce();
 
-		// Toggle debug -> false
+		// toggle debug -> false
 		mounted.sceneGraphComponentRef.instance.physicsOptions.set({ paused: true, debug: false });
 		await mounted.flush();
 
@@ -128,7 +128,7 @@ describe('NgtrAttractor & attractorDebug (H7)', () => {
 		expect(matDispose).toHaveBeenCalledOnce();
 		expect(helperDispose).toHaveBeenCalledOnce();
 
-		// Subsequent beforeRender ticks must not throw or touch disposed objects
+		// subsequent beforeRender ticks must not throw or touch disposed objects
 		helperUpdate.mockClear();
 		await expect(mounted.advance(2, 1 / 60)).resolves.toBeUndefined();
 		expect(helperUpdate).not.toHaveBeenCalled();

@@ -1,10 +1,4 @@
-import {
-	ChangeDetectionStrategy,
-	Component,
-	CUSTOM_ELEMENTS_SCHEMA,
-	signal,
-	viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, CUSTOM_ELEMENTS_SCHEMA, signal, viewChild } from '@angular/core';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { extend } from 'angular-three';
 import * as THREE from 'three';
@@ -34,19 +28,9 @@ import type { NgtrColliderOptions, NgtrColliderShape, NgtrRigidBodyOptions } fro
 
 extend({ Group: THREE.Group, Mesh: THREE.Mesh, BoxGeometry: THREE.BoxGeometry });
 
-// Unit tetrahedron vertices & CCW triangle indices for vertex-based shapes
-const TETRA_VERTICES = new Float32Array([
-	0, 0, 0,
-	1, 0, 0,
-	0, 1, 0,
-	0, 0, 1,
-]);
-const TETRA_INDICES = new Uint32Array([
-	0, 2, 1,
-	0, 1, 3,
-	0, 3, 2,
-	1, 2, 3,
-]);
+// unit tetrahedron vertices & ccw triangle indices for vertex-based shapes
+const TETRA_VERTICES = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+const TETRA_INDICES = new Uint32Array([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]);
 const POLYLINE_INDICES = new Uint32Array([0, 1, 1, 2, 2, 3]);
 
 @Component({
@@ -71,8 +55,8 @@ class StandaloneCuboidScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody #body="rigidBody" [options]="bodyOptions()">
-					<ngt-object3D [ballCollider]="[0.5]" #ball="ballCollider" [options]="colliderOptions()" />
+				<ngt-object3D rigidBody [options]="bodyOptions()">
+					<ngt-object3D [ballCollider]="[0.5]" [options]="colliderOptions()" />
 				</ngt-object3D>
 			</ng-template>
 		</ngtr-physics>
@@ -90,7 +74,6 @@ class ManualChildInheritanceScene {
 		sensor: true,
 	});
 	colliderOptions = signal<Partial<NgtrColliderOptions>>({});
-	body = viewChild(NgtrRigidBody);
 	ball = viewChild(NgtrBallCollider);
 }
 
@@ -99,9 +82,9 @@ class ManualChildInheritanceScene {
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
 				<ngt-object3D rigidBody #body="rigidBody" [options]="bodyOptions()">
-					<ngt-mesh [position]="[-2, 0, 0]"><ngt-box-geometry /></ngt-mesh>
-					<ngt-mesh [position]="[0, 0, 0]"><ngt-box-geometry /></ngt-mesh>
-					<ngt-mesh [position]="[2, 0, 0]"><ngt-box-geometry /></ngt-mesh>
+					<ngt-mesh [position.x]="-2"><ngt-box-geometry /></ngt-mesh>
+					<ngt-mesh><ngt-box-geometry /></ngt-mesh>
+					<ngt-mesh [position.x]="2"><ngt-box-geometry /></ngt-mesh>
 				</ngt-object3D>
 			</ng-template>
 		</ngtr-physics>
@@ -139,10 +122,26 @@ class RoundConvexHullScene {
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
 				<ngt-object3D rigidBody="fixed" [options]="{ colliders: false }">
-					<ngt-object3D [trimeshCollider]="[vertices, indices]" [scale]="scale()" #trimesh="trimeshCollider" />
-					<ngt-object3D [convexHullCollider]="[vertices]" [scale]="scale()" #convexHull="convexHullCollider" />
-					<ngt-object3D [polylineCollider]="[vertices, polyIndices]" [scale]="scale()" #polyline="polylineCollider" />
-					<ngt-object3D [convexMeshCollider]="[vertices, indices]" [scale]="scale()" #convexMesh="convexMeshCollider" />
+					<ngt-object3D
+						[trimeshCollider]="[vertices, indices]"
+						[scale]="scale()"
+						#trimesh="trimeshCollider"
+					/>
+					<ngt-object3D
+						[convexHullCollider]="[vertices]"
+						[scale]="scale()"
+						#convexHull="convexHullCollider"
+					/>
+					<ngt-object3D
+						[polylineCollider]="[vertices, polyIndices]"
+						[scale]="scale()"
+						#polyline="polylineCollider"
+					/>
+					<ngt-object3D
+						[convexMeshCollider]="[vertices, indices]"
+						[scale]="scale()"
+						#convexMesh="convexMeshCollider"
+					/>
 					<ngt-object3D
 						[roundConvexHullCollider]="[vertices, 0.05]"
 						[scale]="scale()"
@@ -197,7 +196,11 @@ class AllVertexShapesScene {
 						#roundCylinder="roundCylinderCollider"
 					/>
 					<ngt-object3D [coneCollider]="[0.5, 0.25]" [scale]="scale()" #cone="coneCollider" />
-					<ngt-object3D [roundConeCollider]="[0.5, 0.25, 0.05]" [scale]="scale()" #roundCone="roundConeCollider" />
+					<ngt-object3D
+						[roundConeCollider]="[0.5, 0.25, 0.05]"
+						[scale]="scale()"
+						#roundCone="roundConeCollider"
+					/>
 				</ngt-object3D>
 			</ng-template>
 		</ngtr-physics>
@@ -228,7 +231,11 @@ class YAxisShapesScene {
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
 				<ngt-object3D [ballCollider]="[1]" [scale]="[0.1, 1, 1]" #ball="ballCollider" />
-				<ngt-object3D [roundCuboidCollider]="[1, 2, 3, 0.1]" [scale]="[2, 3, 4]" #roundCuboid="roundCuboidCollider" />
+				<ngt-object3D
+					[roundCuboidCollider]="[1, 2, 3, 0.1]"
+					[scale]="[2, 3, 4]"
+					#roundCuboid="roundCuboidCollider"
+				/>
 			</ng-template>
 		</ngtr-physics>
 	`,
@@ -274,12 +281,20 @@ class HeightfieldScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-group [scale]="[2, 2, 2]">
-					<ngt-object3D [cuboidCollider]="[0.5, 0.5, 0.5]" [position]="[1, 0, 0]" #standalone="cuboidCollider" />
+				<ngt-group [scale]="2">
+					<ngt-object3D
+						[cuboidCollider]="[0.5, 0.5, 0.5]"
+						[position]="[1, 0, 0]"
+						#standalone="cuboidCollider"
+					/>
 				</ngt-group>
 
-				<ngt-object3D rigidBody="fixed" [scale]="bodyScale()" [options]="{ colliders: false }" #body="rigidBody">
-					<ngt-object3D [cuboidCollider]="[0.5, 0.5, 0.5]" [position]="[1, 0, 0]" #attached="cuboidCollider" />
+				<ngt-object3D rigidBody="fixed" [scale]="bodyScale()" [options]="{ colliders: false }">
+					<ngt-object3D
+						[cuboidCollider]="[0.5, 0.5, 0.5]"
+						[position]="[1, 0, 0]"
+						#attached="cuboidCollider"
+					/>
 				</ngt-object3D>
 			</ng-template>
 		</ngtr-physics>
@@ -290,7 +305,6 @@ class HeightfieldScene {
 })
 class ScaledPoseScene {
 	bodyScale = signal<[number, number, number]>([2, 2, 2]);
-	body = viewChild(NgtrRigidBody);
 	standalone = viewChild<NgtrCuboidCollider>('standalone');
 	attached = viewChild<NgtrCuboidCollider>('attached');
 }
@@ -299,19 +313,15 @@ class ScaledPoseScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody [interactionGroups]="bodyGroups()" #body="rigidBody">
+				<ngt-object3D rigidBody [interactionGroups]="bodyGroups">
 					<ngt-mesh>
 						<ngt-box-geometry />
 					</ngt-mesh>
-					<ngt-object3D
-						[cuboidCollider]="manualArgs()"
-						[scale]="manualScale()"
-						#manual="cuboidCollider"
-					/>
+					<ngt-object3D [cuboidCollider]="manualArgs()" [scale]="manualScale()" #manual="cuboidCollider" />
 					<ngt-object3D
 						[cuboidCollider]="selfArgs()"
 						[options]="{ collisionGroups: localOptionGroups }"
-						[interactionGroups]="selfGroups()"
+						[interactionGroups]="selfGroups"
 						#selfOverride="cuboidCollider"
 					/>
 				</ngt-object3D>
@@ -324,8 +334,8 @@ class ScaledPoseScene {
 })
 class InteractionGroupsScene {
 	readonly localOptionGroups = interactionGroups([5], [6]);
-	bodyGroups = signal<[number | number[], (number | number[])?]>([[0], [1]]);
-	selfGroups = signal<[number | number[], (number | number[])?]>([[2], [3]]);
+	readonly bodyGroups: [number | number[], (number | number[])?] = [[0], [1]];
+	readonly selfGroups: [number | number[], (number | number[])?] = [[2], [3]];
 	manualArgs = signal<[number, number, number]>([0.5, 0.5, 0.5]);
 	manualScale = signal<[number, number, number]>([1, 1, 1]);
 	selfArgs = signal<[number, number, number]>([0.5, 0.5, 0.5]);
@@ -370,7 +380,11 @@ class RotatedScaledCuboidScene {
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
 				<ngt-object3D rigidBody="fixed" [scale]="[1, -1, 1]" [options]="{ colliders: false }">
-					<ngt-object3D [cuboidCollider]="[0.5, 0.5, 0.5]" [position]="[0, 1, 0]" #initialMirrored="cuboidCollider" />
+					<ngt-object3D
+						[cuboidCollider]="[0.5, 0.5, 0.5]"
+						[position]="[0, 1, 0]"
+						#initialMirrored="cuboidCollider"
+					/>
 					<ngt-object3D
 						[cuboidCollider]="[1, 0.25, 0.25]"
 						[rotation]="[0, 0, thirtyDeg]"
@@ -378,10 +392,18 @@ class RotatedScaledCuboidScene {
 					/>
 				</ngt-object3D>
 				<ngt-object3D rigidBody="fixed" [scale]="reactiveScale()" [options]="{ colliders: false }">
-					<ngt-object3D [cuboidCollider]="[0.5, 0.5, 0.5]" [position]="[0, 1, 0]" #reactiveMirrored="cuboidCollider" />
+					<ngt-object3D
+						[cuboidCollider]="[0.5, 0.5, 0.5]"
+						[position]="[0, 1, 0]"
+						#reactiveMirrored="cuboidCollider"
+					/>
 				</ngt-object3D>
-				<ngt-group [position]="[10, 0, 0]" [scale]="[1, -1, 1]">
-					<ngt-object3D rigidBody [options]="{ colliders: false, gravityScale: 0 }" #mirroredParentBody="rigidBody">
+				<ngt-group [position.x]="10" [scale.y]="-1">
+					<ngt-object3D
+						rigidBody
+						[options]="{ colliders: false, gravityScale: 0 }"
+						#mirroredParentBody="rigidBody"
+					>
 						<ngt-object3D
 							[cuboidCollider]="[0.5, 0.5, 0.5]"
 							[position]="[0, 1, 0]"
@@ -389,7 +411,12 @@ class RotatedScaledCuboidScene {
 						/>
 					</ngt-object3D>
 				</ngt-group>
-				<ngt-object3D rigidBody [position]="[20, 0, 0]" [options]="{ colliders: false }" #unitRotBody="rigidBody">
+				<ngt-object3D
+					rigidBody
+					[position]="[20, 0, 0]"
+					[options]="{ colliders: false }"
+					#unitRotBody="rigidBody"
+				>
 					<ngt-object3D
 						[cuboidCollider]="[1, 1, 1]"
 						[rotation]="unitRotation()"
@@ -503,7 +530,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			destroyScene = mounted.destroy;
 
 			const scene = mounted.sceneGraphComponentRef.instance;
-			// Parent mass inherited by explicit child (spring.ts pattern)
+			// parent mass inherited by explicit child (spring.ts pattern)
 			scene.bodyOptions.set({ colliders: false, mass: 5 });
 			scene.colliderOptions.set({});
 			await mounted.flush();
@@ -511,7 +538,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			const collider = scene.ball()!.collider()!;
 			expect(collider.mass()).toBeCloseTo(5, 4);
 
-			// Child explicit mass suppresses parent density without throwing
+			// child explicit mass suppresses parent density without throwing
 			scene.bodyOptions.set({ colliders: false, density: 2 });
 			scene.colliderOptions.set({ mass: 1 });
 			await mounted.flush();
@@ -537,13 +564,13 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			const body = scene.body()!.rigidBody()!;
 			expect(body.numColliders()).toBe(3);
 
-			// Total mass must NOT be 3 * 5 = 15 (mass is stripped on auto-colliders)
+			// total mass must not be 3 * 5 = 15 (mass is stripped on auto-colliders)
 			expect(body.mass()).not.toBeCloseTo(15, 2);
 			for (const ac of scene.body()!.anyColliders()) {
 				expect(ac.options().mass).toBeUndefined();
 			}
 
-			// Density IS inherited by auto-colliders
+			// density is inherited by auto-colliders
 			scene.bodyOptions.set({ density: 2 });
 			await mounted.flush();
 			for (let i = 0; i < body.numColliders(); i++) {
@@ -609,7 +636,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 				const posVerts = scaledPos[0] as Float32Array;
 				expect(posVerts).toBeInstanceOf(Float32Array);
 				expect(Array.from(posVerts).every((v) => !Number.isNaN(v))).toBe(true);
-				// Vertex 1: (1,0,0) -> (2,0,0); Vertex 2: (0,1,0) -> (0,3,0); Vertex 3: (0,0,1) -> (0,0,4)
+				// vertex 1: (1,0,0) -> (2,0,0); vertex 2: (0,1,0) -> (0,3,0); vertex 3: (0,0,1) -> (0,0,4)
 				expect(posVerts[3]).toBeCloseTo(2, 5);
 				expect(posVerts[7]).toBeCloseTo(3, 5);
 				expect(posVerts[11]).toBeCloseTo(4, 5);
@@ -622,12 +649,12 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 				if (triangleIndexed) {
 					const negIndices = scaledNeg[1] as Uint32Array;
 					expect(negIndices).toBeInstanceOf(Uint32Array);
-					// First triangle (0, 2, 1) flipped to (0, 1, 2)
+					// first triangle (0, 2, 1) flipped to (0, 1, 2)
 					expect(Array.from(negIndices.slice(0, 3))).toEqual([0, 1, 2]);
 				}
 			}
 
-			// Verify all 6 create real Rapier colliders under non-uniform [2, 3, 4] and negative [-1, 1, 1] scale
+			// verify all 6 create real Rapier colliders under non-uniform [2, 3, 4] and negative [-1, 1, 1] scale
 			const mounted = await mountRapierScene(AllVertexShapesScene);
 			destroyScene = mounted.destroy;
 			const scene = mounted.sceneGraphComponentRef.instance;
@@ -641,7 +668,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			expect(scene.roundConvexHull()!.collider()!.roundRadius()).toBeCloseTo(0.05 * 2, 5);
 			expect(scene.roundConvexMesh()!.collider()!.roundRadius()).toBeCloseTo(0.05 * 2, 5);
 
-			// Negative scale [-1, 1, 1] must succeed without throwing for triangle-indexed shapes
+			// negative scale [-1, 1, 1] must succeed without throwing for triangle-indexed shapes
 			scene.scale.set([-1, 1, 1]);
 			await mounted.flush();
 
@@ -656,7 +683,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			destroyScene = mounted.destroy;
 			const scene = mounted.sceneGraphComponentRef.instance;
 
-			// Under [1, 2, 1]: halfHeight doubles (0.5 -> 1.0), radius stays 0.25
+			// under [1, 2, 1]: halfHeight doubles (0.5 -> 1.0), radius stays 0.25
 			for (const c of [
 				scene.capsule()!.collider()!,
 				scene.cylinder()!.collider()!,
@@ -668,7 +695,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 				expect(c.radius()).toBeCloseTo(0.25, 5);
 			}
 
-			// Under [3, 1, 1]: halfHeight stays 0.5, radius triples (0.25 -> 0.75)
+			// under [3, 1, 1]: halfHeight stays 0.5, radius triples (0.25 -> 0.75)
 			scene.scale.set([3, 1, 1]);
 			await mounted.flush();
 
@@ -717,17 +744,17 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			destroyScene = mounted.destroy;
 			const scene = mounted.sceneGraphComponentRef.instance;
 
-			// Standalone at local [1, 0, 0] inside <ngt-group [scale]="[2, 2, 2]"> -> world x === 2 (NOT 4)
+			// standalone at local [1, 0, 0] inside <ngt-group [scale]="[2, 2, 2]"> -> world x === 2 (not 4)
 			const standalone = scene.standalone()!.collider()!;
 			expect(standalone.translation().x).toBeCloseTo(2, 4);
 			expect(standalone.halfExtents()!.x).toBeCloseTo(1, 4);
 
-			// Attached at local [1, 0, 0] under rigidBody [scale]="[2, 2, 2]" -> wrt parent x === 2 (NOT 4)
+			// attached at local [1, 0, 0] under rigidBody [scale]="[2, 2, 2]" -> wrt parent x === 2 (not 4)
 			const attached = scene.attached()!.collider()!;
 			expect(attached.translationWrtParent()!.x).toBeCloseTo(2, 4);
 			expect(attached.halfExtents()!.x).toBeCloseTo(1, 4);
 
-			// Updating parent rigidBody [scale] rebuilds scaled args & offset
+			// updating parent rigidBody [scale] rebuilds scaled args & offset
 			scene.bodyScale.set([3, 3, 3]);
 			await mounted.flush();
 
@@ -741,19 +768,19 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			destroyScene = mounted.destroy;
 			const scene = mounted.sceneGraphComponentRef.instance;
 
-			// Initial mount rotated Math.PI / 2 around Z inside [2, 3, 1] scaled body -> halfExtents (3, 2, 1)
+			// initial mount rotated Math.PI / 2 around Z inside [2, 3, 1] scaled body -> halfExtents (3, 2, 1)
 			const initialHe = scene.initialRotated()!.collider()!.halfExtents()!;
 			expect(initialHe.x).toBeCloseTo(3, 4);
 			expect(initialHe.y).toBeCloseTo(2, 4);
 			expect(initialHe.z).toBeCloseTo(1, 4);
 
-			// Unrotated initially -> halfExtents (2, 3, 1)
+			// unrotated initially -> halfExtents (2, 3, 1)
 			const beforeRotateHe = scene.reactiveRotated()!.collider()!.halfExtents()!;
 			expect(beforeRotateHe.x).toBeCloseTo(2, 4);
 			expect(beforeRotateHe.y).toBeCloseTo(3, 4);
 			expect(beforeRotateHe.z).toBeCloseTo(1, 4);
 
-			// Reactive rotation to Math.PI / 2 around Z -> halfExtents (3, 2, 1)
+			// reactive rotation to Math.PI / 2 around Z -> halfExtents (3, 2, 1)
 			scene.reactiveRotation.set([0, 0, Math.PI / 2]);
 			await mounted.flush();
 
@@ -770,7 +797,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			const world = mounted.physics.worldSingleton()!.proxy;
 			const worldPos = new THREE.Vector3();
 
-			// Propagate parent body transforms into Rapier collider world translations
+			// propagate parent body transforms into Rapier collider world translations
 			world.propagateModifiedBodyPositionsToColliders();
 
 			const initialCollider = scene.initialMirrored()!.collider()!;
@@ -797,7 +824,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			expect(reactiveAfter.translationWrtParent()!.y).toBeCloseTo(-1, 4);
 			expect(reactiveAfter.translation().y).toBeCloseTo(-1, 4);
 
-			// Rigid body beneath a mirrored <ngt-group [scale]="[1, -1, 1]"> must stay aligned both stationary and when rotating +90 deg around Z
+			// rigid body beneath a mirrored <ngt-group [scale]="[1, -1, 1]"> must stay aligned both stationary and when rotating +90 deg around Z
 			const mirroredParentBody = scene.mirroredParentBody()!.rigidBody()!;
 			const mirroredParentCollider = scene.mirroredParentChild()!.collider()!;
 			const mirroredParentObj = mounted.physics.colliderStates.get(mirroredParentCollider.handle)!.object;
@@ -877,10 +904,10 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 
 			expect(autoCollider.collisionGroups()).toBe(expectedBodyGroups);
 			expect(manualCollider.collisionGroups()).toBe(expectedBodyGroups);
-			// Self [interactionGroups] overrides local options.collisionGroups
+			// self [interactionGroups] overrides local options.collisionGroups
 			expect(selfCollider.collisionGroups()).toBe(expectedSelfGroups);
 
-			// Trigger rebuild of manual collider via [scale] and [cuboidCollider] args
+			// trigger rebuild of manual collider via [scale] and [cuboidCollider] args
 			const oldManualHandle = manualCollider.handle;
 			scene.manualScale.set([2, 2, 2]);
 			scene.manualArgs.set([1, 1, 1]);
@@ -890,7 +917,7 @@ describe('Colliders (H2 defaults/inheritance, H4 args/scaling/poses, [interactio
 			expect(rebuiltManual.handle).not.toBe(oldManualHandle);
 			expect(rebuiltManual.collisionGroups()).toBe(expectedBodyGroups);
 
-			// Trigger rebuild of self-override collider via args
+			// trigger rebuild of self-override collider via args
 			const oldSelfHandle = selfCollider.handle;
 			scene.selfArgs.set([0.75, 0.75, 0.75]);
 			await mounted.flush();

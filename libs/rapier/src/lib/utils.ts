@@ -2,9 +2,9 @@ import { Quaternion as RapierQuaternion, Vector3 as RapierVector3 } from '@dimfo
 import { is, NgtEuler, NgtQuaternion, NgtVector3 } from 'angular-three';
 import * as THREE from 'three';
 import { mergeVertices } from 'three-stdlib';
-import { isMeshColliderObject, resolveColliderOptions } from './internal';
+import { isMeshColliderObject } from './internal';
 import { _matrix4, _position, _quaternion, _rotation } from './shared';
-import { NgtrColliderShape, NgtrRigidBodyAutoCollider, NgtrRigidBodyOptions } from './types';
+import { NgtrColliderShape, NgtrRigidBodyAutoCollider } from './types';
 
 /**
  * Creates a proxy that will create a singleton instance of the given class
@@ -72,9 +72,6 @@ export const createSingletonProxy = <
 
 	const peek = () => instance;
 
-	/**
-	 * Return the proxy and control functions
-	 */
 	return { proxy, reset, set, peek };
 };
 
@@ -215,9 +212,7 @@ export function createColliderGeometryEntries(
 	object: THREE.Object3D,
 	colliders: Exclude<NgtrRigidBodyAutoCollider, false> | undefined,
 	includeInvisible?: boolean,
-	ignoreMeshColliders = true,
 ): NgtrColliderGeometryEntry[] {
-	void ignoreMeshColliders;
 	const entries: NgtrColliderGeometryEntry[] = [];
 	object.updateWorldMatrix(true, false);
 	const invertedParentMatrixWorld = object.matrixWorld.clone().invert();
@@ -257,35 +252,4 @@ export function createColliderGeometryEntries(
 	}
 
 	return entries;
-}
-
-/**
- * Creates collider options by traversing child meshes of an object and generating
- * appropriate collider configurations based on their geometries.
- *
- * @param object - The parent Object3D to traverse for meshes
- * @param options - The rigid body options containing collider type and other settings
- * @param ignoreMeshColliders - Whether to skip meshes that are children of mesh colliders
- * @returns Array of collider configurations with shape, args, position, rotation, and scale
- *
- * @example
- * ```typescript
- * const colliderOptions = createColliderOptions(rigidBodyObject, { colliders: 'cuboid' });
- * // Returns array of collider configs for each mesh child
- * ```
- */
-export function createColliderOptions(
-	object: THREE.Object3D,
-	options: NgtrRigidBodyOptions,
-	ignoreMeshColliders = true,
-) {
-	if (options.colliders === false) return [];
-
-	const colliderOptions = resolveColliderOptions(undefined, options, { stripParentMass: true });
-	return createColliderGeometryEntries(object, options.colliders, options.includeInvisible, ignoreMeshColliders).map(
-		(entry) => ({
-			...entry,
-			colliderOptions: { ...colliderOptions },
-		}),
-	);
 }

@@ -105,7 +105,7 @@ class PhysicsInjectorProbe {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody="fixed" #bodyA="rigidBody" [position]="[0, 0, 0]">
+				<ngt-object3D rigidBody="fixed" #bodyA="rigidBody">
 					<ngt-mesh><ngt-box-geometry /></ngt-mesh>
 				</ngt-object3D>
 				<ngt-object3D rigidBody="dynamic" #bodyB="rigidBody" [position]="[0, 1, 0]">
@@ -120,21 +120,9 @@ class PhysicsInjectorProbe {
 					/>
 				}
 
-				@if (showFactory()) {
-					<test-revolute-factory-holder
-						#factoryHolder
-						[bodyA]="bodyA.rigidBody()"
-						[bodyB]="bodyB.rigidBody()"
-					/>
-				}
+				<test-revolute-factory-holder #factoryHolder [bodyA]="bodyA.rigidBody()" [bodyB]="bodyB.rigidBody()" />
 
-				@if (showPrismatic()) {
-					<test-prismatic-joint-holder
-						#prismaticHolder
-						[bodyA]="bodyA.rigidBody()"
-						[bodyB]="bodyB.rigidBody()"
-					/>
-				}
+				<test-prismatic-joint-holder #prismaticHolder [bodyA]="bodyA.rigidBody()" [bodyB]="bodyB.rigidBody()" />
 
 				<test-physics-injector-probe #probe />
 			</ng-template>
@@ -153,8 +141,6 @@ class PhysicsInjectorProbe {
 })
 class JointsScene {
 	showRevolute = signal(true);
-	showFactory = signal(true);
-	showPrismatic = signal(true);
 
 	bodyA = viewChild<NgtrRigidBody>('bodyA');
 	bodyB = viewChild<NgtrRigidBody>('bodyB');
@@ -168,7 +154,7 @@ class JointsScene {
 	template: `
 		<ngtr-physics [options]="{ paused: true }">
 			<ng-template>
-				<ngt-object3D rigidBody="fixed" #bodyA="rigidBody" [position]="[0, 0, 0]">
+				<ngt-object3D rigidBody="fixed" #bodyA="rigidBody">
 					<ngt-mesh><ngt-box-geometry /></ngt-mesh>
 				</ngt-object3D>
 				<ngt-object3D rigidBody="dynamic" #bodyB="rigidBody" [position]="[0, 1, 0]" [options]="bodyBOptions()">
@@ -185,7 +171,6 @@ class JointsScene {
 })
 class JointRecreationScene {
 	bodyBOptions = signal<Partial<NgtrRigidBodyOptions>>({ canSleep: true });
-	bodyA = viewChild<NgtrRigidBody>('bodyA');
 	bodyB = viewChild<NgtrRigidBody>('bodyB');
 	revoluteHolder = viewChild<RevoluteJointHolder>('revoluteHolder');
 }
@@ -262,7 +247,7 @@ describe('Joints (H9)', () => {
 		const probe = scene.probe()!;
 		const worldSingleton = mounted.physics.worldSingleton()!;
 
-		// Create an independent child injector holding a joint backed by the same NgtrPhysics instance
+		// create an independent child injector holding a joint backed by the same NgtrPhysics instance
 		const detachedInjector = createEnvironmentInjector(
 			[{ provide: NgtrPhysics, useValue: mounted.physics }],
 			probe.envInjector,
@@ -279,12 +264,12 @@ describe('Joints (H9)', () => {
 		await mounted.flush();
 		expect(lateJoint()).toBeTruthy();
 
-		// Destroy NgtrPhysics first -> world is freed and reset
+		// destroy NgtrPhysics first -> world is freed and reset
 		mounted.destroy();
 		destroyScene = undefined;
 		expect(worldSingleton.peek()).toBeUndefined();
 
-		// Now destroy the joint's injector after physics is already gone
+		// now destroy the joint's injector after physics is already gone
 		expect(() => detachedInjector.destroy()).not.toThrow();
 		expect(worldSingleton.peek()).toBeUndefined();
 	});
@@ -301,7 +286,7 @@ describe('Joints (H9)', () => {
 		expect(world.getImpulseJoint(oldJoint.handle)).toBe(oldJoint);
 		expect(world.impulseJoints.len()).toBe(1);
 
-		// Recreate bodyB by toggling canSleep: true -> false
+		// recreate bodyB by toggling canSleep: true -> false
 		scene.bodyBOptions.set({ canSleep: false });
 		await mounted.flush();
 

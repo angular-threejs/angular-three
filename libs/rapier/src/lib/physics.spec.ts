@@ -40,7 +40,7 @@ class RealWasmPhysicsScene {
 
 @Component({
 	template: `
-		<ngtr-physics [options]="physicsOptions()">
+		<ngtr-physics [options]="{ paused: true }">
 			<ng-template />
 		</ngtr-physics>
 	`,
@@ -48,27 +48,23 @@ class RealWasmPhysicsScene {
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class EmptyPhysicsScene {
-	physicsOptions = signal<Partial<NgtrPhysicsOptions>>({ paused: true });
-}
+class EmptyPhysicsScene {}
 
 @Component({
 	template: `
 		<ngtr-physics [options]="{ paused: true, timeStep: 1 / 60 }">
 			<ng-template>
-				<ngt-object3D rigidBody="dynamic" [position]="[0, 0, 0]" [options]="{ colliders: false, gravityScale: 0 }">
+				<ngt-object3D rigidBody="dynamic" [options]="{ colliders: false, gravityScale: 0 }">
 					<ngt-object3D
 						[cuboidCollider]="[1, 1, 1]"
 						[options]="{ sensor: true }"
 						(intersectionEnter)="onSensorBEnter($event)"
 						(intersectionExit)="onSensorBExit($event)"
-						#sensorB="cuboidCollider"
 					/>
 				</ngt-object3D>
 				@if (showSensorA()) {
 					<ngt-object3D
 						[cuboidCollider]="[1, 1, 1]"
-						[position]="[0, 0, 0]"
 						[options]="{ sensor: true }"
 						(intersectionEnter)="onSensorAEnter($event)"
 						(intersectionExit)="onSensorAExit($event)"
@@ -104,7 +100,6 @@ class SensorSlotReuseScene {
 	onUnrelatedExit = vi.fn<(payload: NgtrIntersectionExitPayload) => void>();
 
 	sensorA = viewChild<NgtrCuboidCollider>('sensorA');
-	sensorB = viewChild<NgtrCuboidCollider>('sensorB');
 	unrelated = viewChild<NgtrCuboidCollider>('unrelated');
 }
 
@@ -275,7 +270,7 @@ describe(NgtrPhysics.name, () => {
 			const mounted = await mountRapierScene(EmptyPhysicsScene, { waitForRapier: false });
 			destroyScene = mounted.destroy;
 
-			// Wait for the dynamic import + rapier.init() microtasks to set rapierConstruct without flushing updateWorldEffect
+			// wait for the dynamic import + rapier.init() microtasks to set rapierConstruct without flushing updateWorldEffect
 			const deadline = Date.now() + 5000;
 			while (!mounted.physics.rapier()) {
 				if (Date.now() > deadline) throw new Error('Timed out waiting for rapier');
@@ -392,12 +387,12 @@ describe(NgtrPhysics.name, () => {
 
 			const sensorAHandle = scene.sensorA()!.collider()!.handle;
 
-			// Step 1: intersecting sensors emit enter callbacks
+			// step 1: intersecting sensors emit enter callbacks
 			mounted.physics.step(1 / 60);
 			expect(scene.onSensorAEnter).toHaveBeenCalledOnce();
 			expect(scene.onSensorBEnter).toHaveBeenCalledOnce();
 
-			// Remove sensor A and immediately create a new unrelated collider far away before the next step
+			// remove sensor A and immediately create a new unrelated collider far away before the next step
 			scene.showSensorA.set(false);
 			await mounted.flush();
 			scene.showUnrelated.set(true);
@@ -407,17 +402,17 @@ describe(NgtrPhysics.name, () => {
 			const world = mounted.physics.worldSingleton()!.proxy;
 			expect(unrelatedCollider).toBeTruthy();
 			expect(unrelatedCollider.handle).not.toBe(sensorAHandle);
-			// Confirm Rapier WASM reused sensor A's freed arena slot for the new collider
+			// confirm Rapier WASM reused sensor A's freed arena slot for the new collider
 			expect(world.getCollider(sensorAHandle)?.handle).toBe(unrelatedCollider.handle);
 
-			// Direct lookup by stale handle must return undefined (not the replacement collider)
+			// direct lookup by stale handle must return undefined (not the replacement collider)
 			const getSource = Reflect.get(NgtrPhysics.prototype, 'getSourceFromColliderHandle') as (
 				this: NgtrPhysics,
 				handle: number,
 			) => unknown;
 			expect(getSource.call(mounted.physics, sensorAHandle)).toBeUndefined();
 
-			// Step 2: Rapier drains the stopped event for the old handle; neither sensor B nor the new collider should receive a misdirected exit callback
+			// step 2: Rapier drains the stopped event for the old handle; neither sensor B nor the new collider should receive a misdirected exit callback
 			mounted.physics.step(1 / 60);
 			expect(scene.onSensorBExit).not.toHaveBeenCalled();
 			expect(scene.onUnrelatedEnter).not.toHaveBeenCalled();

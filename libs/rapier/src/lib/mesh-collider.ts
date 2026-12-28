@@ -26,11 +26,11 @@ import { createColliderGeometryEntries } from './utils';
  * @example
  * ```html
  * <ngt-object3D rigidBody [options]="{ colliders: false }">
- *   <ngt-object3D [meshCollider]="'trimesh'">
- *     <ngt-mesh>
- *       <ngt-torus-geometry />
- *     </ngt-mesh>
- *   </ngt-object3D>
+ *     <ngt-object3D meshCollider="trimesh">
+ *         <ngt-mesh>
+ *             <ngt-torus-geometry />
+ *         </ngt-mesh>
+ *     </ngt-object3D>
  * </ngt-object3D>
  * ```
  */
@@ -72,7 +72,7 @@ export class NgtrMeshCollider {
 		objectInstanceState.nonObjects();
 		objectInstanceState.objects();
 
-		return createColliderGeometryEntries(this.objectRef.nativeElement, colliders, this.includeInvisible(), false);
+		return createColliderGeometryEntries(this.objectRef.nativeElement, colliders, this.includeInvisible());
 	});
 
 	protected childColliderOptions = computed(() => {
