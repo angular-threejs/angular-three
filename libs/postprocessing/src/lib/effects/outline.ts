@@ -14,6 +14,7 @@ import { mergeInputs } from 'ngxtension/inject-inputs';
 import { OutlineEffect } from 'postprocessing';
 import * as THREE from 'three';
 import { NgtpEffectComposer } from '../effect-composer';
+import { areOptionsEqual } from '../pass-utils';
 
 /**
  * Configuration options for the outline effect.
@@ -41,27 +42,23 @@ const defaultOptions: NgtpOutlineOptions = {
 /**
  * Angular component that applies an outline effect to selected objects.
  *
- * This effect draws an outline around specified objects in the scene.
- * Can be used with NgtSelectionApi for declarative selection or with
- * manual selection via the options input.
- *
  * @example
  * ```html
- * <!-- With NgtSelectionApi (recommended) -->
+ * <!-- with NgtSelectionApi (recommended) -->
  * <ngt-group [select]="hovered()" (pointerenter)="hovered.set(true)">
- *   <ngt-mesh>...</ngt-mesh>
+ *     <ngt-mesh>...</ngt-mesh>
  * </ngt-group>
  *
- * <ngtp-effect-composer>
- *   <ngtp-outline [options]="{ edgeStrength: 2.5, blur: true }" />
+ * <ngtp-effect-composer [options]="{ autoClear: false }">
+ *     <ngtp-outline [options]="{ edgeStrength: 2.5, blur: true }" />
  * </ngtp-effect-composer>
  * ```
  *
  * @example
  * ```html
- * <!-- With manual selection -->
- * <ngtp-effect-composer>
- *   <ngtp-outline [options]="{ selection: [meshRef.nativeElement], edgeStrength: 5 }" />
+ * <!-- with manual selection -->
+ * <ngtp-effect-composer [options]="{ autoClear: false }">
+ *     <ngtp-outline [options]="{ selection: [meshRef.nativeElement], edgeStrength: 5 }" />
  * </ngtp-effect-composer>
  * ```
  */
@@ -87,86 +84,11 @@ export class NgtpOutline {
 
 	private selection = pick(this.options, 'selection');
 	private selectionLayer = pick(this.options, 'selectionLayer');
+	private effectOptions = omit(this.options, ['selection', 'selectionLayer'], areOptionsEqual);
 
-	private blendFunction = pick(this.options, 'blendFunction');
-	private patternTexture = pick(this.options, 'patternTexture');
-	private edgeStrength = pick(this.options, 'edgeStrength');
-	private pulseSpeed = pick(this.options, 'pulseSpeed');
-	private visibleEdgeColor = pick(this.options, 'visibleEdgeColor');
-	private hiddenEdgeColor = pick(this.options, 'hiddenEdgeColor');
-	private width = pick(this.options, 'width');
-	private height = pick(this.options, 'height');
-	private kernelSize = pick(this.options, 'kernelSize');
-	private blur = pick(this.options, 'blur');
-	private xRay = pick(this.options, 'xRay');
-	private restOptions = omit(this.options, [
-		'selection',
-		'selectionLayer',
-		'blendFunction',
-		'patternTexture',
-		'edgeStrength',
-		'pulseSpeed',
-		'visibleEdgeColor',
-		'hiddenEdgeColor',
-		'width',
-		'height',
-		'kernelSize',
-		'blur',
-		'xRay',
-	]);
-
-	/**
-	 * The underlying OutlineEffect instance.
-	 * Created with the scene, camera, and configured options.
-	 */
-	effect = computed(() => {
-		const [
-			scene,
-			camera,
-			blendFunction,
-			patternTexture,
-			edgeStrength,
-			pulseSpeed,
-			visibleEdgeColor,
-			hiddenEdgeColor,
-			width,
-			height,
-			kernelSize,
-			blur,
-			xRay,
-			restOptions,
-		] = [
-			this.effectComposer.scene(),
-			this.effectComposer.camera(),
-			this.blendFunction(),
-			this.patternTexture(),
-			this.edgeStrength(),
-			this.pulseSpeed(),
-			this.visibleEdgeColor(),
-			this.hiddenEdgeColor(),
-			this.width(),
-			this.height(),
-			this.kernelSize(),
-			this.blur(),
-			this.xRay(),
-			this.restOptions(),
-		];
-
-		return new OutlineEffect(scene, camera, {
-			blendFunction,
-			patternTexture,
-			edgeStrength,
-			pulseSpeed,
-			visibleEdgeColor,
-			hiddenEdgeColor,
-			width,
-			height,
-			kernelSize,
-			blur,
-			xRay,
-			...restOptions,
-		});
-	});
+	effect = computed(
+		() => new OutlineEffect(this.effectComposer.scene(), this.effectComposer.camera(), this.effectOptions()),
+	);
 
 	constructor() {
 		if (isDevMode()) {
@@ -225,14 +147,6 @@ export class NgtpOutline {
 		});
 	}
 
-	/**
-	 * Handles changes to the selection and updates the outline effect.
-	 *
-	 * @param selected - Function returning the currently selected objects
-	 * @param _effect - Function returning the OutlineEffect instance
-	 * @param _invalidate - Function returning the invalidate callback
-	 * @returns Cleanup function to clear the selection
-	 */
 	private handleSelectionChangeEffect(
 		selected: () => Array<THREE.Object3D | ElementRef<THREE.Object3D>> | undefined,
 		_effect: () => OutlineEffect,

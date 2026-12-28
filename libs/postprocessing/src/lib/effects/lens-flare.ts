@@ -410,15 +410,12 @@ function toVector2(value: NgtVector2 | undefined, fallback: THREE.Vector2): THRE
 /**
  * A postprocessing effect that simulates camera lens flares.
  *
- * Creates realistic lens flare effects including glare, ghosts, star bursts,
- * and anamorphic flares. Can be animated and positioned dynamically.
- *
  * @example
  * ```typescript
  * const effect = new LensFlareEffect({
- *   glareSize: 0.3,
- *   starPoints: 8,
- *   animated: true
+ *     glareSize: 0.3,
+ *     starPoints: 8,
+ *     animated: true,
  * });
  * ```
  */
@@ -538,22 +535,18 @@ const defaultOptions: LensFlareOptions = {
 /**
  * Angular component that applies a lens flare effect to the scene.
  *
- * This effect simulates realistic camera lens flares with support for
- * dynamic positioning, mouse following, and occlusion detection.
- * The flare automatically fades when occluded by scene objects.
- *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-lens-flare [options]="{ position: [10, 5, -20], glareSize: 0.3 }" />
+ *     <ngtp-lens-flare [options]="{ position: [10, 5, -20], glareSize: 0.3 }" />
  * </ngtp-effect-composer>
  * ```
  *
  * @example
  * ```html
- * <!-- Mouse-following flare -->
+ * <!-- mouse-following flare -->
  * <ngtp-effect-composer>
- *   <ngtp-lens-flare [options]="{ followMouse: true, smoothTime: 0.5 }" />
+ *     <ngtp-lens-flare [options]="{ followMouse: true, smoothTime: 0.5 }" />
  * </ngtp-effect-composer>
  * ```
  */
@@ -580,13 +573,9 @@ export class NgtpLensFlare {
 	private effectOptions = omit(this.options, ['position', 'followMouse', 'smoothTime']);
 	private position = vector3(this.options, 'position');
 
-	/** Cached vector for projecting 3D position to screen space */
 	private projectedPosition = new THREE.Vector3();
-
-	/** Cached vector for 2D mouse/raycaster coordinates */
 	private mouse2d = new THREE.Vector2();
 
-	/** The underlying LensFlareEffect instance */
 	effect = computed(() => new LensFlareEffect(this.effectOptions()));
 
 	constructor() {
@@ -606,7 +595,7 @@ export class NgtpLensFlare {
 		});
 
 		beforeRender(({ delta }) => {
-			const [effect] = [this.effect()];
+			const effect = this.effect();
 			if (!effect) return;
 
 			const [{ followMouse, smoothTime }, position, pointer, camera, scene, raycaster] = [
@@ -645,17 +634,17 @@ export class NgtpLensFlare {
 							target = 0;
 						} else if (is.three<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(object, 'isMesh')) {
 							if (object.material.uniforms?.['_transmission']?.value > 0.2) {
-								//Check for MeshTransmissionMaterial
+								// check for MeshTransmissionMaterial
 								target = 0.2;
 							} else if (
 								'_transmission' in object.material &&
 								typeof object.material._transmission === 'number' &&
 								object.material._transmission > 0.2
 							) {
-								//Check for MeshPhysicalMaterial with transmission setting
+								// check for MeshPhysicalMaterial with transmission setting
 								target = 0.2;
 							} else if (object.material.transparent) {
-								// Check for OtherMaterials with transparent parameter
+								// check for other materials with transparent parameter
 								target = object.material.opacity;
 							} else {
 								target = 1;

@@ -27,11 +27,6 @@ import { NgtpSSAO } from './ssao';
 import { NgtpTexture, TextureOptions } from './texture';
 import { NgtpTiltShift2, TiltShift2Effect } from './tilt-shift-2';
 
-vi.mock('maath', () =>
-	// @ts-expect-error - load real maath ESM entrypoint to avoid CJS require('three') under three@0.187
-	import('maath/dist/maath.esm.js'),
-);
-
 function createLutTexture(): THREE.Data3DTexture {
 	const texture = new THREE.Data3DTexture(new Uint8Array(2 * 2 * 2 * 4), 2, 2, 2);
 	texture.needsUpdate = true;
@@ -49,7 +44,7 @@ describe('Wave 1 effect regression suite', () => {
 
 	describe('side-effect hygiene (ramp.ts and tilt-shift-2.ts)', () => {
 		it('does not call extend at module import time and registers RampEffect and TiltShift2Effect in constructors', () => {
-			// Modules were already imported above; neither constructor should be registered before mounting
+			// modules were already imported above; neither constructor should be registered before mounting
 			const catalogueBefore = TestBed.inject(NGT_CATALOGUE);
 			expect(catalogueBefore['RampEffect']).toBeUndefined();
 			expect(catalogueBefore['TiltShift2Effect']).toBeUndefined();
@@ -282,7 +277,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(effect.waveSize).toBe(0.4);
 			expect(effect.amplitude).toBe(0.12);
 
-			// Trigger explosion and confirm live updates preserve instance and active state
+			// trigger explosion and confirm live updates preserve instance and active state
 			effect.explode();
 			expect(effect.uniforms.get('active')?.value).toBe(true);
 
@@ -297,10 +292,10 @@ describe('Wave 1 effect regression suite', () => {
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
-			// Caller vector was never mutated
+			// caller vector was never mutated
 			expect(callerPosition.toArray()).toEqual([1, 2, 3]);
 
-			// Same instance updated in place with active explosion state preserved
+			// same instance updated in place with active explosion state preserved
 			expect(host.shockWave().effectRef()?.nativeElement).toBe(effect);
 			expect(effect.position.toArray()).toEqual([4, 5, 6]);
 			expect(effect.speed).toBe(5);
@@ -400,7 +395,7 @@ describe('Wave 1 effect regression suite', () => {
 			const composer = host.composer().effectComposer();
 			vi.spyOn(composer, 'render').mockImplementation(() => undefined);
 
-			// Verify pixel screenRes = size * dpr and updates when viewport.dpr changes
+			// verify pixel screenRes = size * dpr and updates when viewport.dpr changes
 			const screenRes = effect.uniforms.get('screenRes')?.value as THREE.Vector2 | undefined;
 			expect(screenRes).toBeInstanceOf(THREE.Vector2);
 			const initialDpr = store.snapshot.viewport.dpr;
@@ -414,7 +409,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(screenRes?.x).toBe(1600);
 			expect(screenRes?.y).toBe(1200);
 
-			// Opaque mesh BEHIND the light source (camera at z=5, light at z=-10, mesh at z=-25) must NOT occlude flare
+			// opaque mesh BEHIND the light source (camera at z=5, light at z=-10, mesh at z=-25) must NOT occlude flare
 			const behindMesh = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 1), new THREE.MeshBasicMaterial());
 			behindMesh.position.set(0, 0, -25);
 			behindMesh.updateMatrixWorld(true);
@@ -484,7 +479,7 @@ describe('Wave 1 effect regression suite', () => {
 			@Component({
 				template: `
 					<ngt-group [selection]="selectionEnabled()">
-						<ngt-mesh #mesh [select]="true">
+						<ngt-mesh #mesh select>
 							<ngt-box-geometry />
 							<ngt-mesh-basic-material />
 						</ngt-mesh>
@@ -518,27 +513,27 @@ describe('Wave 1 effect regression suite', () => {
 			const effect = host.bloom().effect();
 			const mesh = host.mesh().nativeElement;
 
-			// Mounts cleanly without lights and preserves BlendFunction.ADD (0)
+			// mounts cleanly without lights and preserves BlendFunction.ADD (0)
 			expect(effect.blendMode.blendFunction).toBe(BlendFunction.ADD);
 
-			// Starts with NgtSelectionApi.enabled() === true -> selected mesh is applied
+			// starts with NgtSelectionApi.enabled() === true -> selected mesh is applied
 			expect(effect.selection.has(mesh)).toBe(true);
 
-			// Toggling NgtSelectionApi.enabled() to false clears selection
+			// toggling NgtSelectionApi.enabled() to false clears selection
 			host.selectionEnabled.set(false);
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
 			expect(effect.selection.size).toBe(0);
 
-			// Re-enabling NgtSelectionApi restores selected mesh
+			// re-enabling NgtSelectionApi restores selected mesh
 			host.selectionEnabled.set(true);
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
 			expect(effect.selection.has(mesh)).toBe(true);
 
-			// Bind light on layer 10, then switch selectionLayer to 12 -> layer 10 disabled, layer 12 enabled
+			// bind light on layer 10, then switch selectionLayer to 12 -> layer 10 disabled, layer 12 enabled
 			host.lights.set([light]);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -553,9 +548,76 @@ describe('Wave 1 effect regression suite', () => {
 			expect(light.layers.isEnabled(10)).toBe(false);
 			expect(light.layers.isEnabled(12)).toBe(true);
 
-			const disposeSpy = vi.spyOn(effect, 'dispose');
+			// null blendFunction falls back to BlendFunction.ADD (0) and preserves unrelated mesh layers across reconstruction
+			const initialDisposeSpy = vi.spyOn(effect, 'dispose');
+			for (let layer = 1; layer <= 9; layer++) {
+				mesh.layers.enable(layer);
+			}
+			host.options.set({
+				blendFunction: null as unknown as BlendFunction,
+				selectionLayer: 12,
+				intensity: 3,
+			});
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			const rebuiltEffect = host.bloom().effect();
+			expect(rebuiltEffect).not.toBe(effect);
+			expect(initialDisposeSpy).toHaveBeenCalledTimes(1);
+			expect(rebuiltEffect.blendMode.blendFunction).toBe(BlendFunction.ADD);
+			expect(rebuiltEffect.selection.layer).toBe(12);
+			expect(rebuiltEffect.selection.has(mesh)).toBe(true);
+			for (let layer = 1; layer <= 9; layer++) {
+				expect(mesh.layers.isEnabled(layer)).toBe(true);
+			}
+			expect(mesh.layers.isEnabled(12)).toBe(true);
+
+			const rebuiltDisposeSpy = vi.spyOn(rebuiltEffect, 'dispose');
 			destroy();
-			expect(disposeSpy).toHaveBeenCalledTimes(1);
+			expect(rebuiltDisposeSpy).toHaveBeenCalledTimes(1);
+		});
+
+		it('preserves unrelated mesh layers when manual selection and selectionLayer change simultaneously', () => {
+			const meshA = new THREE.Mesh();
+			const meshB = new THREE.Mesh();
+			meshA.layers.enable(12);
+
+			@Component({
+				template: `
+					<ngtp-effect-composer>
+						<ngtp-selective-bloom #bloom [selection]="selection()" [options]="options()" />
+					</ngtp-effect-composer>
+				`,
+				imports: [NgtpEffectComposer, NgtpSelectiveBloom],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class HostScene {
+				selection = signal<THREE.Object3D[]>([meshA]);
+				options = signal<Partial<SelectiveBloomOptions>>({ selectionLayer: 10 });
+				bloom = viewChild.required<NgtpSelectiveBloom>('bloom');
+			}
+
+			const { fixture, sceneGraphComponentRef } = createPostprocessingTestBed(HostScene);
+			const host = sceneGraphComponentRef.instance;
+			const bloomEffect = host.bloom().effect();
+
+			expect(bloomEffect.selection.layer).toBe(10);
+			expect(meshA.layers.isEnabled(10)).toBe(true);
+			expect(meshA.layers.isEnabled(12)).toBe(true);
+
+			// switch manual selection from meshA to meshB and selectionLayer from 10 to 12 in the same update
+			host.selection.set([meshB]);
+			host.options.set({ selectionLayer: 12 });
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(bloomEffect.selection.layer).toBe(12);
+			expect(bloomEffect.selection.has(meshA)).toBe(false);
+			expect(bloomEffect.selection.has(meshB)).toBe(true);
+			expect(meshA.layers.isEnabled(10)).toBe(false);
+			expect(meshA.layers.isEnabled(12)).toBe(true);
+			expect(meshB.layers.isEnabled(12)).toBe(true);
 		});
 
 		it('ref-counts light layers and preserves pre-existing layers on unmount', () => {
@@ -596,7 +658,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(preEnabledLight.layers.isEnabled(10)).toBe(true);
 			expect(sharedLight.layers.isEnabled(10)).toBe(true);
 
-			// Unmounting first keeps pre-existing layer 10 on preEnabledLight and keeps sharedLight on layer 10 (ref count = 1)
+			// unmounting first keeps pre-existing layer 10 on preEnabledLight and keeps sharedLight on layer 10 (ref count = 1)
 			host.first.set(false);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -604,7 +666,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(preEnabledLight.layers.isEnabled(10)).toBe(true);
 			expect(sharedLight.layers.isEnabled(10)).toBe(true);
 
-			// Unmounting second drops sharedLight ref count to 0 and disables layer 10
+			// unmounting second drops sharedLight ref count to 0 and disables layer 10
 			host.second.set(false);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -647,7 +709,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(initialEffect.target?.toArray()).toEqual([1, 2, 3]);
 			expect(initialEffect.cocMaterial.uniforms['depthBuffer']?.value).toBe(customDepthTex);
 
-			// Live target update mutates target in place without reconstructing DepthOfFieldEffect
+			// live target update mutates target in place without reconstructing DepthOfFieldEffect
 			host.options.set({
 				target: [4, 5, 6],
 				depthTexture: { texture: customDepthTex, packing: THREE.BasicDepthPacking },
@@ -658,14 +720,14 @@ describe('Wave 1 effect regression suite', () => {
 			expect(host.dof().effect()).toBe(initialEffect);
 			expect(initialEffect.target?.toArray()).toEqual([4, 5, 6]);
 
-			// Custom depthTexture survives composer pass rebuilds
+			// custom depthTexture survives composer pass rebuilds
 			host.composer().requestRebuild();
 			TestBed.flushEffects();
 
 			expect(host.dof().effect()).toBe(initialEffect);
 			expect(initialEffect.cocMaterial.uniforms['depthBuffer']?.value).toBe(customDepthTex);
 
-			// Clearing target resets target to null, and clearing depthTexture restores active EffectPass depth texture
+			// clearing target resets target to null, and clearing depthTexture restores active EffectPass depth texture
 			host.options.set({});
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -725,11 +787,11 @@ describe('Wave 1 effect regression suite', () => {
 			expect(oldDepthTexture).toBeTruthy();
 			expect(initialEffect.cocMaterial.uniforms['depthBuffer']?.value).toBe(customA);
 
-			// Simulate autofocus mutating cocMaterial.focusDistance while target is active
+			// simulate autofocus mutating cocMaterial.focusDistance while target is active
 			initialEffect.cocMaterial.focusDistance = 0.9;
 			expect(initialEffect.cocMaterial.focusDistance).toBe(0.9);
 
-			// Clear target and customA -> restores initial focusDistance (0.25) and old composer depthTexture
+			// clear target and customA -> restores initial focusDistance (0.25) and old composer depthTexture
 			host.options.set({ focusDistance: 0.25 });
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -739,7 +801,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(initialEffect.cocMaterial.focusDistance).toBe(0.25);
 			expect(initialEffect.cocMaterial.uniforms['depthBuffer']?.value).toBe(oldDepthTexture);
 
-			// Rebuild composer generation (multisampling 8 -> 4)
+			// rebuild composer generation (multisampling 8 -> 4)
 			host.multisampling.set(4);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -750,7 +812,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(newDepthTexture).toBeTruthy();
 			expect(newDepthTexture).not.toBe(oldDepthTexture);
 
-			// Apply customB, then clear -> must restore NEW composer's depthTexture, not retired composer's
+			// apply customB, then clear -> must restore NEW composer's depthTexture, not retired composer's
 			host.options.set({
 				focusDistance: 0.25,
 				depthTexture: { texture: customB, packing: THREE.BasicDepthPacking },
@@ -807,7 +869,7 @@ describe('Wave 1 effect regression suite', () => {
 
 			defaults.dispose();
 
-			// Tuple options compile cleanly and populate Vector2, and GlitchMode.DISABLED (0) with active: true is respected
+			// tuple options compile cleanly and populate Vector2, and GlitchMode.DISABLED (0) with active: true is respected
 			host.options.set({
 				active: true,
 				mode: GlitchMode.DISABLED,
@@ -856,7 +918,7 @@ describe('Wave 1 effect regression suite', () => {
 			const initial = host.toggledGlitch().effect();
 			expect(initial.mode).toBe(GlitchMode.SPORADIC);
 
-			// Toggle mode: SPORADIC -> CONSTANT_MILD -> DISABLED
+			// toggle mode: SPORADIC -> CONSTANT_MILD -> DISABLED
 			host.options.set({ mode: GlitchMode.CONSTANT_MILD, active: true });
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -871,7 +933,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(host.toggledGlitch().effect()).toBe(initial);
 			expect(initial.mode).toBe(GlitchMode.DISABLED);
 
-			// Toggle active: true -> false -> true
+			// toggle active: true -> false -> true
 			host.options.set({ mode: GlitchMode.CONSTANT_MILD, active: true });
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -889,6 +951,52 @@ describe('Wave 1 effect regression suite', () => {
 			TestBed.flushEffects();
 			expect(host.toggledGlitch().effect()).toBe(initial);
 			expect(initial.mode).toBe(GlitchMode.CONSTANT_MILD);
+
+			// transitioning explicit undefined constructor keys to omitted keys preserves GlitchEffect identity
+			host.options.set({ mode: GlitchMode.CONSTANT_MILD, active: true, ratio: undefined });
+			fixture.detectChanges();
+			TestBed.flushEffects();
+			expect(host.toggledGlitch().effect()).toBe(initial);
+
+			host.options.set({ mode: GlitchMode.CONSTANT_MILD, active: false });
+			fixture.detectChanges();
+			TestBed.flushEffects();
+			expect(host.toggledGlitch().effect()).toBe(initial);
+			expect(initial.mode).toBe(GlitchMode.DISABLED);
+		});
+	});
+
+	describe('NgtpAutofocus', () => {
+		it('keeps DepthOfFieldEffect instance stable and invalidates demand frames on target-only updates', () => {
+			@Component({
+				template: `
+					<ngtp-effect-composer>
+						<ngtp-autofocus #autofocus [options]="options()" />
+					</ngtp-effect-composer>
+				`,
+				imports: [NgtpEffectComposer, NgtpAutofocus],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class HostScene {
+				options = signal<{ target: [number, number, number]; smoothTime: number }>({
+					target: [0, 0, 5],
+					smoothTime: 0,
+				});
+				autofocus = viewChild.required<NgtpAutofocus>('autofocus');
+			}
+
+			const { fixture, sceneGraphComponentRef, store } = createPostprocessingTestBed(HostScene);
+			const host = sceneGraphComponentRef.instance;
+			const initialDof = host.autofocus().dofEffect();
+			const invalidateSpy = vi.spyOn(store.snapshot, 'invalidate');
+
+			host.options.set({ target: [1, 2, 3], smoothTime: 0 });
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(host.autofocus().dofEffect()).toBe(initialDof);
+			expect(invalidateSpy).toHaveBeenCalled();
 		});
 	});
 
@@ -928,7 +1036,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(initialEffect?.texture).toBe(tex2);
 			expect(initialEffect?.blendMode.opacity.value).toBe(0.25);
 
-			// Omitting opacity resets blendMode.opacity.value to 1 on the exact same TextureEffect instance
+			// omitting opacity resets blendMode.opacity.value to 1 on the exact same TextureEffect instance
 			host.options.set({ texture: tex2 });
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -975,7 +1083,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(initialEffect.patternScale).toBe(1);
 			expect(initialEffect.multisampling).toBe(0);
 
-			// Updating selection and selectionLayer updates in place without reconstructing OutlineEffect
+			// updating selection and selectionLayer updates in place without reconstructing OutlineEffect
 			host.options.set({
 				selection: [meshB],
 				selectionLayer: 14,
@@ -990,7 +1098,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(initialEffect.selection.has(meshB)).toBe(true);
 			expect(initialEffect.selection.layer).toBe(14);
 
-			// Updating restOptions (patternScale, multisampling) reactively updates OutlineEffect
+			// updating restOptions (patternScale, multisampling) reactively updates OutlineEffect
 			host.options.set({
 				selection: [meshB],
 				selectionLayer: 14,

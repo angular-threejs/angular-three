@@ -287,23 +287,18 @@ const defaultOptions: NgtpN8AOOptions = {
 /**
  * Angular component that applies N8AO (N8 Ambient Occlusion) to the scene.
  *
- * N8AO is a high-quality screen-space ambient occlusion effect that adds
- * realistic shadowing to crevices, corners, and areas where objects meet.
- * It provides various quality presets and fine-grained control over the
- * AO appearance.
- *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-n8ao [options]="{ intensity: 3, aoRadius: 2 }" />
+ *     <ngtp-n8ao [options]="{ intensity: 3, aoRadius: 2 }" />
  * </ngtp-effect-composer>
  * ```
  *
  * @example
  * ```html
- * <!-- Using quality preset -->
+ * <!-- using quality preset -->
  * <ngtp-effect-composer>
- *   <ngtp-n8ao [options]="{ quality: 'high' }" />
+ *     <ngtp-n8ao [options]="{ quality: 'high' }" />
  * </ngtp-effect-composer>
  * ```
  */

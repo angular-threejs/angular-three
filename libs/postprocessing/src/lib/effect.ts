@@ -15,13 +15,10 @@ import { NgtpEffectComposer } from './effect-composer';
 /**
  * Injection token for providing default effect options.
  *
- * Use `injectDefaultEffectOptions` to inject default options in effect components.
- * Use `provideDefaultEffectOptions` to provide default options for effects.
- *
  * @example
  * ```typescript
  * @Component({
- *   providers: [provideDefaultEffectOptions({ blendFunction: BlendFunction.ADD, opacity: 0.5 })]
+ *     providers: [provideDefaultEffectOptions({ blendFunction: BlendFunction.ADD, opacity: 0.5 })],
  * })
  * export class MyEffect {}
  * ```
@@ -32,15 +29,12 @@ export const [injectDefaultEffectOptions, provideDefaultEffectOptions] = createN
 }>('Default Effect options');
 
 /**
- * Component that applies blend mode settings to a postprocessing effect.
- *
- * This component is used internally by effect components to apply `blendFunction`
- * and `opacity` values to the effect's blend mode.
+ * Applies blend mode settings from a parent `NgtpEffect` host directive.
  *
  * @example
  * ```html
  * <ngt-bloom-effect *args="[options()]">
- *   <ngtp-effect-blend-mode />
+ *     <ngtp-effect-blend-mode />
  * </ngt-bloom-effect>
  * ```
  */
@@ -61,17 +55,13 @@ export class NgtpEffectBlendMode {
 }
 
 /**
- * Base directive for postprocessing effects that provides common functionality.
- *
- * This directive is used as a host directive by effect components to provide:
- * - `blendFunction`: Controls how the effect blends with the scene
- * - `opacity`: Controls the effect's opacity
- * - Access to the camera and invalidate function from the store
+ * Host directive for postprocessing effects providing `blendFunction`, `opacity`,
+ * `camera`, and `invalidate`.
  *
  * @example
  * ```typescript
  * @Component({
- *   hostDirectives: [{ directive: NgtpEffect, inputs: ['blendFunction', 'opacity'] }]
+ *     hostDirectives: [{ directive: NgtpEffect, inputs: ['blendFunction', 'opacity'] }],
  * })
  * export class NgtpBloom {}
  * ```

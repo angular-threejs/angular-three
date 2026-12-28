@@ -48,11 +48,12 @@ export class NgtpTexture {
 		},
 	);
 
-	private hasTexture = computed(() => Boolean(this.loadedTexture.value() || this.texture()));
+	private resolvedTexture = computed(() => this.loadedTexture.value() || this.texture());
+	private hasTexture = computed(() => Boolean(this.resolvedTexture()));
 
 	effect = computed(() => {
 		if (!this.hasTexture()) return null;
-		const t = untracked(this.loadedTexture.value) || untracked(this.texture);
+		const t = untracked(this.resolvedTexture);
 		if (!t) return null;
 		return new TextureEffect({ ...this.ctorOptions(), texture: t });
 	});
@@ -74,9 +75,7 @@ export class NgtpTexture {
 			const effect = this.effect();
 			if (!effect) return;
 
-			const loaded = this.loadedTexture.value();
-			const texture = this.texture();
-			const t = loaded || texture;
+			const t = this.resolvedTexture();
 			if (!t || effect.texture === t) return;
 
 			const invalidate = this.store.invalidate();

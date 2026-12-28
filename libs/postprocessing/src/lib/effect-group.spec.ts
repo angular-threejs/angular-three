@@ -13,11 +13,6 @@ import { NgtpTiltShift2 } from './effects/tilt-shift-2';
 import { NgtpVignette } from './effects/vignette';
 import { createPostprocessingTestBed } from './test-utils';
 
-vi.mock('maath', () =>
-	// @ts-expect-error - load real maath ESM entrypoint to avoid CJS require('three') under three@0.187
-	import('maath/dist/maath.esm.js'),
-);
-
 function getPassEffects(pass: EffectPass): readonly Effect[] {
 	return (pass as unknown as { effects: readonly Effect[] }).effects;
 }
@@ -153,14 +148,14 @@ describe('NgtpEffectGroup', () => {
 				copyRenderStates.push(trailingCopyPass.renderToScreen);
 			});
 
-			// Real composer.render(0.016) with terminal group enabled
+			// real composer.render(0.016) with terminal group enabled
 			await advance(1, 0.016);
 
 			expect(groupRenderSpy).toHaveBeenCalledTimes(1);
 			expect(groupRenderStates).toEqual([true]);
 			expect(copyRenderSpy).not.toHaveBeenCalled();
 
-			// Disable terminal group -> trailing CopyPass renders to screen
+			// disable terminal group -> trailing CopyPass renders to screen
 			groupRenderSpy.mockClear();
 			copyRenderSpy.mockClear();
 			groupRenderStates.length = 0;
@@ -180,7 +175,7 @@ describe('NgtpEffectGroup', () => {
 			expect(copyRenderSpy).toHaveBeenCalledTimes(1);
 			expect(copyRenderStates).toEqual([true]);
 
-			// Re-enable terminal group -> group pass renders to screen again
+			// re-enable terminal group -> group pass renders to screen again
 			groupRenderSpy.mockClear();
 			copyRenderSpy.mockClear();
 			groupRenderStates.length = 0;
@@ -331,7 +326,7 @@ describe('NgtpEffectGroup', () => {
 			host.vignette().effectRef()?.nativeElement,
 		]);
 
-		// Recreate bloom before the group
+		// recreate bloom before the group
 		host.bloomOptions.set({ intensity: 2 });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -342,7 +337,7 @@ describe('NgtpEffectGroup', () => {
 			host.vignette().effectRef()?.nativeElement,
 		]);
 
-		// Recreate noise inside the group
+		// recreate noise inside the group
 		host.noiseOptions.set({ premultiply: true });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -399,7 +394,7 @@ describe('NgtpEffectGroup', () => {
 		const addPassSpy = vi.spyOn(composer, 'addPass');
 		const vignetteDispose = vi.spyOn(vignetteEffect, 'dispose');
 
-		// Recreating noise inside the group detaches & disposes the retired pass before dispose runs, never re-adding it
+		// recreating noise inside the group detaches & disposes the retired pass before dispose runs, never re-adding it
 		host.noiseOptions.set({ premultiply: true });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -415,7 +410,7 @@ describe('NgtpEffectGroup', () => {
 
 		if (!secondPass) return;
 
-		// Unmounting the group detaches before disposing and child Effects dispose exactly once after microtask flush
+		// unmounting the group detaches before disposing and child Effects dispose exactly once after microtask flush
 		let secondPassAttachedAtDispose: boolean | null = null;
 		const originalSecondDispose = secondPass.dispose.bind(secondPass);
 		const secondPassDispose = vi.spyOn(secondPass, 'dispose').mockImplementation(() => {
@@ -478,17 +473,19 @@ describe('NgtpEffectGroup', () => {
 		const innerGroupSlot = (host.innerGroup() as unknown as { groupSlot: { passes: readonly Pass[] } }).groupSlot;
 		const initialInnerPass = innerGroupSlot.passes[0];
 
-		expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('ngtp-effect-group only supports Effect children'));
+		expect(warnSpy).toHaveBeenCalledWith(
+			expect.stringContaining('ngtp-effect-group only supports Effect children'),
+		);
 		expect(initialInnerPass).toBeDefined();
 
-		// Outer group only mounts its direct Effect child; standalone Pass and nested group passes are ignored
+		// outer group only mounts its direct Effect child; standalone Pass and nested group passes are ignored
 		const outerPasses = composer.passes.filter((p): p is EffectPass => p instanceof EffectPass);
 		expect(outerPasses).toHaveLength(1);
 		expect(getPassEffects(outerPasses[0])).toEqual([outerVignetteEffect]);
 		expect(composer.passes).not.toContain(n8aoPass);
 		expect(composer.passes).not.toContain(initialInnerPass);
 
-		// Toggling outer group must NOT overwrite standalone Pass or nested group pass enabled state
+		// toggling outer group must NOT overwrite standalone Pass or nested group pass enabled state
 		host.outer.set(false);
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -497,7 +494,7 @@ describe('NgtpEffectGroup', () => {
 		expect(n8aoPass.enabled).toBe(true);
 		expect(initialInnerPass.enabled).toBe(true);
 
-		// Recreating an effect inside the nested group must NOT reattach any disposed pass to the composer
+		// recreating an effect inside the nested group must NOT reattach any disposed pass to the composer
 		const initialInnerDispose = vi.spyOn(initialInnerPass, 'dispose');
 		const addPassSpy = vi.spyOn(composer, 'addPass');
 
@@ -549,7 +546,7 @@ describe('NgtpEffectGroup', () => {
 		expect(vignetteEffect).toBeDefined();
 		if (!bloomEffect || !noiseEffect || !vignetteEffect) return;
 
-		// Initial mergeMode: 'none' -> 3 separate EffectPasses inside the group
+		// initial mergeMode: 'none' -> 3 separate EffectPasses inside the group
 		const initialGroupPasses = composer.passes.filter(
 			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
 		);
@@ -564,7 +561,7 @@ describe('NgtpEffectGroup', () => {
 		const initialPassDisposes = initialGroupPasses.map((p) => vi.spyOn(p, 'dispose'));
 		const invalidateSpy = vi.spyOn(store.snapshot, 'invalidate');
 
-		// Dynamically switch mergeMode: 'none' -> 'auto' -> merges into 1 EffectPass
+		// dynamically switch mergeMode: 'none' -> 'auto' -> merges into 1 EffectPass
 		host.mergeMode.set('auto');
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -582,7 +579,7 @@ describe('NgtpEffectGroup', () => {
 		expect(vignetteDispose).not.toHaveBeenCalled();
 		expect(invalidateSpy).toHaveBeenCalled();
 
-		// Dynamically switch mergeMode: 'auto' -> 'all' -> 1 EffectPass
+		// dynamically switch mergeMode: 'auto' -> 'all' -> 1 EffectPass
 		const autoPassDispose = vi.spyOn(autoGroupPasses[0], 'dispose');
 		host.mergeMode.set('all');
 		fixture.detectChanges();
@@ -598,7 +595,7 @@ describe('NgtpEffectGroup', () => {
 		expect(noiseDispose).not.toHaveBeenCalled();
 		expect(vignetteDispose).not.toHaveBeenCalled();
 
-		// Switch back to 'none' while disabled -> 3 disabled passes
+		// switch back to 'none' while disabled -> 3 disabled passes
 		host.enabled.set(false);
 		host.mergeMode.set('none');
 		fixture.detectChanges();
@@ -643,7 +640,7 @@ describe('NgtpEffectGroup', () => {
 		expect(tiltShiftEffect).toBeDefined();
 		if (!glitchEffect || !tiltShiftEffect) return;
 
-		// Under 'auto', mainUv (Glitch) + convolution (TiltShift2) splits into 2 passes
+		// under 'auto', mainUv (Glitch) + convolution (TiltShift2) splits into 2 passes
 		const autoPasses = composer.passes.filter(
 			(p): p is EffectPass => p instanceof EffectPass && composerComp.groupPasses.has(p),
 		);
@@ -654,14 +651,14 @@ describe('NgtpEffectGroup', () => {
 		const glitchDispose = vi.spyOn(glitchEffect, 'dispose');
 		const tiltShiftDispose = vi.spyOn(tiltShiftEffect, 'dispose');
 
-		// Under 'all', group merges them unconditionally into 1 pass (postprocessing rejects mainUv + convolution)
+		// under 'all', group merges them unconditionally into 1 pass (postprocessing rejects mainUv + convolution)
 		host.mergeMode.set('all');
 		expect(() => {
 			fixture.detectChanges();
 			TestBed.flushEffects();
 		}).toThrow(/incompatible with convolution/i);
 
-		// Failed group pass must have detached its effect change listeners (mutating blendMode must not throw)
+		// failed group pass must have detached its effect change listeners (mutating blendMode must not throw)
 		expect(() => {
 			glitchEffect.blendMode.blendFunction = BlendFunction.ADD;
 			tiltShiftEffect.blendMode.blendFunction = BlendFunction.ADD;
@@ -669,7 +666,7 @@ describe('NgtpEffectGroup', () => {
 		expect(glitchDispose).not.toHaveBeenCalled();
 		expect(tiltShiftDispose).not.toHaveBeenCalled();
 
-		// Switching back to 'auto' recovers cleanly on the very first flush without re-throwing on the failed pass
+		// switching back to 'auto' recovers cleanly on the very first flush without re-throwing on the failed pass
 		host.mergeMode.set('auto');
 		expect(() => {
 			fixture.detectChanges();
@@ -724,7 +721,7 @@ describe('NgtpEffectGroup', () => {
 			throw new Error('transient init failure');
 		});
 
-		// First explicit rebuild hits transient failure -> failed pass is evicted and disposed without disposing child effect
+		// first explicit rebuild hits transient failure -> failed pass is evicted and disposed without disposing child effect
 		composerComp.requestRebuild();
 		expect(() => {
 			fixture.detectChanges();
@@ -734,12 +731,12 @@ describe('NgtpEffectGroup', () => {
 		expect(passDispose).toHaveBeenCalledTimes(1);
 		expect(vignetteDispose).not.toHaveBeenCalled();
 
-		// Stale listener must not fire after eviction
+		// stale listener must not fire after eviction
 		expect(() => {
 			vignetteEffect.blendMode.blendFunction = BlendFunction.ADD;
 		}).not.toThrow();
 
-		// Restore normal initialization and call requestRebuild() with unchanged group inputs -> group regenerates pass cleanly
+		// restore normal initialization and call requestRebuild() with unchanged group inputs -> group regenerates pass cleanly
 		vi.spyOn(vignetteEffect, 'initialize').mockImplementation(originalInitialize);
 		composerComp.requestRebuild();
 		expect(() => {

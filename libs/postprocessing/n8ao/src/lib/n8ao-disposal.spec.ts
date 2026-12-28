@@ -10,10 +10,6 @@ import * as THREE from 'three';
 import { vi } from 'vitest';
 import { NgtpN8AO } from './n8ao';
 
-vi.mock('angular-three-postprocessing', () => ({
-	NgtpEffectComposer: class NgtpEffectComposer {},
-}));
-
 describe('NgtpN8AO (real n8ao lifecycle & disposal)', () => {
 	let scene: THREE.Scene;
 	let camera: THREE.PerspectiveCamera;
@@ -128,9 +124,8 @@ describe('NgtpN8AO (real n8ao lifecycle & disposal)', () => {
 		const depthMipAtlasDisposeSpy = vi.spyOn(pass.depthMipAtlas, 'dispose');
 		const standardCompositerMaterialDisposeSpy = vi.spyOn(pass.standardCompositerMaterial, 'dispose');
 		const standardDenoiseMaterialDisposeSpy = vi.spyOn(pass.standardDenoiseMaterial, 'dispose');
-		const sharedQuadGeometry = (
-			pass.effectShaderQuad.geometry ?? pass.effectShaderQuad._mesh.geometry
-		) as THREE.BufferGeometry;
+		const sharedQuadGeometry = (pass.effectShaderQuad.geometry ??
+			pass.effectShaderQuad._mesh.geometry) as THREE.BufferGeometry;
 		const sharedQuadGeometryDisposeSpy = vi.spyOn(sharedQuadGeometry, 'dispose');
 		const effectShaderMaterialDisposeSpy = vi.spyOn(pass.effectShaderQuad.material, 'dispose');
 		const copyQuadMaterialDisposeSpy = vi.spyOn(pass.copyQuad.material, 'dispose');
@@ -218,13 +213,15 @@ describe('NgtpN8AO (real n8ao lifecycle & disposal)', () => {
 		fixture.componentRef.setInput('options', { accumulate: true });
 		fixture.detectChanges();
 
-		const pass = (fixture.componentInstance as unknown as { effect: () => N8AOPostPass }).effect() as N8AOPostPass & {
+		const pass = (
+			fixture.componentInstance as unknown as { effect: () => N8AOPostPass }
+		).effect() as N8AOPostPass & {
 			needsFrame: boolean;
 			firstFrame: () => void;
 		};
 		const firstFrameSpy = vi.spyOn(pass, 'firstFrame');
 
-		// Simulate rendered frames clearing needsFrame
+		// simulate rendered frames clearing needsFrame
 		pass.needsFrame = false;
 
 		fixture.componentRef.setInput('enabled', false);

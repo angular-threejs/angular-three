@@ -165,24 +165,20 @@ interface ComposerGeneration {
 /**
  * Angular component that manages postprocessing effects for a Three.js scene.
  *
- * The effect composer wraps the postprocessing library's EffectComposer and provides
- * a declarative way to add effects to your scene. Effects are added as children of
- * this component and are automatically composed into an effect pass.
- *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-bloom [options]="{ intensity: 1, luminanceThreshold: 0.9 }" />
- *   <ngtp-vignette [options]="{ darkness: 0.5 }" />
+ *     <ngtp-bloom [options]="{ intensity: 1, luminanceThreshold: 0.9 }" />
+ *     <ngtp-vignette [options]="{ darkness: 0.5 }" />
  * </ngtp-effect-composer>
  * ```
  *
  * @example
  * ```html
- * <!-- With custom options -->
+ * <!-- with custom options -->
  * <ngtp-effect-composer [options]="{ multisampling: 4, autoClear: false }">
- *   <ngtp-smaa />
- *   <ngtp-tone-mapping />
+ *     <ngtp-smaa />
+ *     <ngtp-tone-mapping />
  * </ngtp-effect-composer>
  * ```
  */
@@ -268,20 +264,12 @@ export class NgtpEffectComposer {
 		{ equal: areNodeListsEqual },
 	);
 
-	/**
-	 * Computed render priority based on whether the composer is enabled.
-	 * Returns 0 when disabled, otherwise returns the configured renderPriority.
-	 */
 	private priority = computed(() => {
 		const enabled = this.enabled();
 		if (!enabled) return 0;
 		return this.renderPriority();
 	});
 
-	/**
-	 * Creates and configures the effect composer with render pass, normal pass,
-	 * and depth downsampling pass based on options.
-	 */
 	private composerData = computed<ComposerGeneration>(() => {
 		const webGL2Available = isWebGL2Available();
 		const [
@@ -518,7 +506,7 @@ export class NgtpEffectComposer {
 			}
 		});
 
-		// NOTE: Disable tone mapping and autoClear only while composer is enabled,
+		// disable tone mapping and autoClear only while composer is enabled,
 		// ref-counted per WebGLRenderer so multiple composers and user overrides stay safe.
 		effect((onCleanup) => {
 			if (!this.enabled()) return;
@@ -623,7 +611,11 @@ export class NgtpEffectComposer {
 					failedEntry = null;
 				}
 
-				if (entries.length > 0 && this.groupPasses.has(entries[entries.length - 1].pass) && autoRenderToScreen) {
+				if (
+					entries.length > 0 &&
+					this.groupPasses.has(entries[entries.length - 1].pass) &&
+					autoRenderToScreen
+				) {
 					trailingCopyPass = new CopyPass();
 					addedPasses.push(trailingCopyPass);
 					composer.addPass(trailingCopyPass);

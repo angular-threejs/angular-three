@@ -245,3 +245,18 @@ export function orderedNodes(group: THREE.Group, nodes: readonly unknown[], rend
 export function areNodeListsEqual(a: readonly unknown[], b: readonly unknown[]): boolean {
 	return a.length === b.length && a.every((item, idx) => item === b[idx]);
 }
+
+export function areOptionsEqual<T extends Record<string, unknown>>(a: T, b: T): boolean {
+	if (a === b) return true;
+	const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+	for (const key of keys) {
+		const va = a[key];
+		const vb = b[key];
+		if (Object.is(va, vb)) continue;
+		if (Array.isArray(va) && Array.isArray(vb)) {
+			if (va.length === vb.length && va.every((item, idx) => Object.is(item, vb[idx]))) continue;
+		}
+		return false;
+	}
+	return true;
+}

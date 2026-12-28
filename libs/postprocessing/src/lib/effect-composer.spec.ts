@@ -1,11 +1,4 @@
-import {
-	CUSTOM_ELEMENTS_SCHEMA,
-	ChangeDetectionStrategy,
-	Component,
-	inject,
-	signal,
-	viewChild,
-} from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgtArgs } from 'angular-three';
 import {
@@ -38,11 +31,6 @@ import { NgtpTiltShift2 } from './effects/tilt-shift-2';
 import { NgtpVignette } from './effects/vignette';
 import { GeneratedEffectPass } from './pass-utils';
 import { createPostprocessingTestBed } from './test-utils';
-
-vi.mock('maath', () =>
-	// @ts-expect-error - load real maath ESM entrypoint to avoid CJS require('three') under three@0.187
-	import('maath/dist/maath.esm.js'),
-);
 
 function getPassEffects(pass: EffectPass): readonly Effect[] {
 	return (pass as unknown as { effects: readonly Effect[] }).effects;
@@ -319,8 +307,8 @@ describe('NgtpEffectComposer', () => {
 
 			const { sceneGraphComponentRef } = createPostprocessingTestBed(HostScene);
 
-			const effectPasses = sceneGraphComponentRef
-				.instance.composer()
+			const effectPasses = sceneGraphComponentRef.instance
+				.composer()
 				.effectComposer()
 				.passes.filter((p): p is EffectPass => p instanceof EffectPass);
 
@@ -344,7 +332,8 @@ describe('NgtpEffectComposer', () => {
 				composer = viewChild.required<NgtpEffectComposer>('composer');
 			}
 
-			const { fixture: splitFixture, sceneGraphComponentRef: splitRef } = createPostprocessingTestBed(SplitHostScene);
+			const { fixture: splitFixture, sceneGraphComponentRef: splitRef } =
+				createPostprocessingTestBed(SplitHostScene);
 
 			const splitHost = splitRef.instance;
 			const getSplitPasses = () =>
@@ -355,7 +344,7 @@ describe('NgtpEffectComposer', () => {
 
 			expect(getSplitPasses()).toHaveLength(2);
 
-			// Switching to 'all' merges unconditionally into a single EffectPass (postprocessing rejects mainUv + convolution)
+			// switching to 'all' merges unconditionally into a single EffectPass (postprocessing rejects mainUv + convolution)
 			splitHost.mergeMode.set('all');
 			expect(() => {
 				splitFixture.detectChanges();
@@ -383,8 +372,8 @@ describe('NgtpEffectComposer', () => {
 
 			const { sceneGraphComponentRef: allRef } = createPostprocessingTestBed(MergeAllHostScene);
 
-			const allEffectPasses = allRef
-				.instance.composer()
+			const allEffectPasses = allRef.instance
+				.composer()
 				.effectComposer()
 				.passes.filter((p): p is EffectPass => p instanceof EffectPass);
 
@@ -666,10 +655,10 @@ describe('NgtpEffectComposer', () => {
 			expect(initialComposer).toBeDefined();
 			expect(gl.autoClear).toBe(false);
 
-			// User externally mutates gl.autoClear while composer is active
+			// user externally mutates gl.autoClear while composer is active
 			gl.autoClear = true;
 
-			// Trigger composer reconstruction (multisampling 8 -> 4)
+			// trigger composer reconstruction (multisampling 8 -> 4)
 			host.multisampling.set(4);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -830,6 +819,90 @@ describe('NgtpEffectComposer', () => {
 			expect(rebuiltPass).not.toBe(initialPass);
 			expect(disposeSpy).toHaveBeenCalledTimes(1);
 		});
+
+		it('preserves template order across non-Three wrapper components, DOM elements, and @if anchors', () => {
+			@Component({
+				selector: 'custom-effect-wrapper',
+				template: `
+					<ng-content />
+				`,
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class CustomEffectWrapper {}
+
+			@Component({
+				template: `
+					<ngtp-effect-composer #composer [options]="{ mergeMode: 'none' }">
+						<custom-effect-wrapper>
+							<ngtp-bloom #bloom />
+						</custom-effect-wrapper>
+						@if (showMiddle()) {
+							<div>
+								<ngtp-noise #noise [options]="noiseOptions()" />
+							</div>
+						}
+						<ngtp-vignette #vignette />
+					</ngtp-effect-composer>
+				`,
+				imports: [NgtpEffectComposer, NgtpBloom, NgtpNoise, NgtpVignette, CustomEffectWrapper],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class HostScene {
+				showMiddle = signal(true);
+				noiseOptions = signal({ premultiply: false });
+				composer = viewChild.required<NgtpEffectComposer>('composer');
+				bloom = viewChild.required<NgtpBloom>('bloom');
+				noise = viewChild<NgtpNoise>('noise');
+				vignette = viewChild.required<NgtpVignette>('vignette');
+			}
+
+			const { fixture, sceneGraphComponentRef } = createPostprocessingTestBed(HostScene);
+			const host = sceneGraphComponentRef.instance;
+			const getOrderedEffects = () =>
+				host
+					.composer()
+					.effectComposer()
+					.passes.filter((p): p is EffectPass => p instanceof EffectPass)
+					.flatMap((p) => getPassEffects(p));
+
+			expect(getOrderedEffects()).toEqual([
+				host.bloom().effectRef()?.nativeElement,
+				host.noise()?.effectRef()?.nativeElement,
+				host.vignette().effectRef()?.nativeElement,
+			]);
+
+			// recreate middle effect wrapped in a DOM element
+			host.noiseOptions.set({ premultiply: true });
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(getOrderedEffects()).toEqual([
+				host.bloom().effectRef()?.nativeElement,
+				host.noise()?.effectRef()?.nativeElement,
+				host.vignette().effectRef()?.nativeElement,
+			]);
+
+			// toggle @if off and back on: middle effect returns between bloom and vignette
+			host.showMiddle.set(false);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(getOrderedEffects()).toEqual([
+				host.bloom().effectRef()?.nativeElement,
+				host.vignette().effectRef()?.nativeElement,
+			]);
+
+			host.showMiddle.set(true);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(getOrderedEffects()).toEqual([
+				host.bloom().effectRef()?.nativeElement,
+				host.noise()?.effectRef()?.nativeElement,
+				host.vignette().effectRef()?.nativeElement,
+			]);
+		});
 	});
 
 	describe('terminal NgtpN8AO and trailing CopyPass interaction', () => {
@@ -861,7 +934,7 @@ describe('NgtpEffectComposer', () => {
 			expect(trailingCopyPass).toBeInstanceOf(CopyPass);
 			expect(host.composer().groupPasses.has(n8aoPass)).toBe(true);
 
-			// Enabled terminal pass renders directly to screen and disables trailing CopyPass (no double-sRGB)
+			// enabled terminal pass renders directly to screen and disables trailing CopyPass (no double-sRGB)
 			expect(n8aoPass.enabled).toBe(true);
 			expect(n8aoPass.renderToScreen).toBe(true);
 			expect(trailingCopyPass.enabled).toBe(false);
@@ -880,14 +953,14 @@ describe('NgtpEffectComposer', () => {
 				copyRenderStates.push(trailingCopyPass.renderToScreen);
 			});
 
-			// Real composer.render(0.016) with N8AO enabled
+			// real composer.render(0.016) with N8AO enabled
 			await advance(1, 0.016);
 
 			expect(n8aoRenderSpy).toHaveBeenCalledTimes(1);
 			expect(n8aoRenderStates).toEqual([true]);
 			expect(copyRenderSpy).not.toHaveBeenCalled();
 
-			// Disabling terminal pass activates trailing CopyPass on render tick (no blank screen)
+			// disabling terminal pass activates trailing CopyPass on render tick (no blank screen)
 			n8aoRenderSpy.mockClear();
 			copyRenderSpy.mockClear();
 			n8aoRenderStates.length = 0;
@@ -996,7 +1069,8 @@ describe('NgtpEffectComposer', () => {
 
 			const findGroupPass = () =>
 				composer.passes.find(
-					(p): p is GeneratedEffectPass => p instanceof GeneratedEffectPass && composerComp.groupPasses.has(p),
+					(p): p is GeneratedEffectPass =>
+						p instanceof GeneratedEffectPass && composerComp.groupPasses.has(p),
 				);
 
 			const getComposerDepthTexture = () =>
@@ -1008,7 +1082,7 @@ describe('NgtpEffectComposer', () => {
 			expect(initialDepthTexture).toBeInstanceOf(THREE.DepthTexture);
 			expect(initialGroupPass?.getDepthTexture()).toBe(initialDepthTexture);
 
-			// Remove preceding <ngtp-depth /> and trigger reconciliation
+			// remove preceding <ngtp-depth /> and trigger reconciliation
 			host.showDepth.set(false);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -1101,17 +1175,19 @@ describe('NgtpEffectComposer', () => {
 
 			const host = sceneGraphComponentRef.instance;
 			const composer = host.composer().effectComposer();
-			expect((composer as unknown as { stableDepthTexture?: THREE.Texture | null }).stableDepthTexture).toBeNull();
+			expect(
+				(composer as unknown as { stableDepthTexture?: THREE.Texture | null }).stableDepthTexture,
+			).toBeNull();
 			expect(userEffectPass.getDepthTexture()).toBe(customDepthTexture);
 
-			// Trigger pass reconciliation while composer has no depth texture
+			// trigger pass reconciliation while composer has no depth texture
 			host.showVignette.set(false);
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
 			expect(userEffectPass.getDepthTexture()).toBe(customDepthTexture);
 
-			// Trigger composer generation replacement while composer has no depth texture
+			// trigger composer generation replacement while composer has no depth texture
 			host.multisampling.set(4);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -1229,14 +1305,14 @@ describe('NgtpEffectComposer', () => {
 			expect(initialEffectPasses).toHaveLength(2);
 			const deadPassRecompiles = initialEffectPasses.map((p) => vi.spyOn(p, 'recompile'));
 
-			// Switch to incompatible mergeMode 'all' -> throws in postprocessing
+			// switch to incompatible mergeMode 'all' -> throws in postprocessing
 			host.mergeMode.set('all');
 			expect(() => {
 				fixture.detectChanges();
 				TestBed.flushEffects();
 			}).toThrow(/incompatible with convolution/i);
 
-			// Recover by switching back to 'auto'
+			// recover by switching back to 'auto'
 			host.mergeMode.set('auto');
 			expect(() => {
 				fixture.detectChanges();
@@ -1249,7 +1325,7 @@ describe('NgtpEffectComposer', () => {
 			expect(getPassEffects(recoveredPasses[0])).toEqual([glitchEffect]);
 			expect(getPassEffects(recoveredPasses[1])).toEqual([tiltShiftEffect]);
 
-			// Updating blend modes must not throw or notify any retired dead passes
+			// updating blend modes must not throw or notify any retired dead passes
 			for (const spy of deadPassRecompiles) {
 				spy.mockClear();
 			}
@@ -1338,7 +1414,7 @@ describe('NgtpEffectComposer', () => {
 			const groupPassDispose = groupPass ? vi.spyOn(groupPass, 'dispose') : vi.fn();
 			const n8aoPassDispose = vi.spyOn(n8aoPass, 'dispose');
 
-			// Replace composer generation (multisampling 8 -> 4)
+			// replace composer generation (multisampling 8 -> 4)
 			host.multisampling.set(4);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -1354,7 +1430,7 @@ describe('NgtpEffectComposer', () => {
 			expect(n8aoPass.renderToScreen).toBe(true);
 			expect(groupPass?.renderToScreen).toBe(false);
 
-			// Toggle autoRenderToScreen: true -> false
+			// toggle autoRenderToScreen: true -> false
 			host.autoRenderToScreen.set(false);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -1366,7 +1442,7 @@ describe('NgtpEffectComposer', () => {
 				expect(pass.renderToScreen).toBe(false);
 			}
 
-			// Toggle autoRenderToScreen: false -> true
+			// toggle autoRenderToScreen: false -> true
 			host.autoRenderToScreen.set(true);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -1390,7 +1466,11 @@ describe('NgtpEffectComposer', () => {
 				template: `
 					<ngtp-effect-composer
 						#composer
-						[options]="{ enableNormalPass: true, resolutionScale: 0.5, autoRenderToScreen: autoRenderToScreen() }"
+						[options]="{
+							enableNormalPass: true,
+							resolutionScale: 0.5,
+							autoRenderToScreen: autoRenderToScreen(),
+						}"
 					>
 						<ngt-primitive *args="[standalonePass]" />
 					</ngtp-effect-composer>
@@ -1417,7 +1497,7 @@ describe('NgtpEffectComposer', () => {
 			expect(normalPass).not.toBeNull();
 			expect(downSamplingPass).not.toBeNull();
 
-			// With only a disabled standalone child pass, auxiliary passes must stay disabled and never render to screen
+			// with only a disabled standalone child pass, auxiliary passes must stay disabled and never render to screen
 			expect(normalPass?.enabled).toBe(false);
 			expect(downSamplingPass?.enabled).toBe(false);
 			expect(normalPass?.renderToScreen).toBe(false);
@@ -1426,7 +1506,7 @@ describe('NgtpEffectComposer', () => {
 			expect(renderPass.renderToScreen).toBe(true);
 			expect(renderPass.needsDepthBlit).toBe(false);
 
-			// Switching directly to offscreen (autoRenderToScreen: false) from disabled-child state restores needsDepthBlit false -> true
+			// switching directly to offscreen (autoRenderToScreen: false) from disabled-child state restores needsDepthBlit false -> true
 			host.autoRenderToScreen.set(false);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -1436,7 +1516,7 @@ describe('NgtpEffectComposer', () => {
 			expect(renderPass.renderToScreen).toBe(false);
 			expect(renderPass.needsDepthBlit).toBe(true);
 
-			// Re-enabling standalone pass while offscreen keeps auxiliary passes enabled
+			// re-enabling standalone pass while offscreen keeps auxiliary passes enabled
 			standalonePass.enabled = true;
 			const renderSpy = vi.spyOn(composer, 'render').mockImplementation(() => undefined);
 			await advance(1, 0.016);
@@ -1447,7 +1527,7 @@ describe('NgtpEffectComposer', () => {
 			expect(renderPass.renderToScreen).toBe(false);
 			expect(renderPass.needsDepthBlit).toBe(true);
 
-			// Switching back to autoRenderToScreen: true routes screen output to the enabled standalone pass
+			// switching back to autoRenderToScreen: true routes screen output to the enabled standalone pass
 			host.autoRenderToScreen.set(true);
 			fixture.detectChanges();
 			TestBed.flushEffects();
@@ -1460,7 +1540,7 @@ describe('NgtpEffectComposer', () => {
 			expect(renderPass.needsDepthBlit).toBe(true);
 			expect(standalonePass.renderToScreen).toBe(true);
 
-			// Disabling all passes including renderPass under autoRenderToScreen: true clears all renderToScreen flags
+			// disabling all passes including renderPass under autoRenderToScreen: true clears all renderToScreen flags
 			standalonePass.enabled = false;
 			renderPass.enabled = false;
 			await advance(1, 0.016);
@@ -1500,11 +1580,11 @@ describe('NgtpEffectComposer', () => {
 			const trailingCopyPass = composer.passes[composer.passes.length - 1] as CopyPass;
 			expect(trailingCopyPass).toBeInstanceOf(CopyPass);
 
-			// With renderPass enabled and terminal group disabled, trailingCopyPass stays enabled as fallback
+			// with renderPass enabled and terminal group disabled, trailingCopyPass stays enabled as fallback
 			expect(trailingCopyPass.enabled).toBe(true);
 			expect(trailingCopyPass.renderToScreen).toBe(true);
 
-			// Disabling renderPass too leaves zero enabled upstream passes -> trailingCopyPass must disable and clear renderToScreen
+			// disabling renderPass too leaves zero enabled upstream passes -> trailingCopyPass must disable and clear renderToScreen
 			renderPass.enabled = false;
 			vi.spyOn(composer, 'render').mockImplementation(() => undefined);
 			await advance(1, 0.016);
@@ -1514,7 +1594,7 @@ describe('NgtpEffectComposer', () => {
 				expect(pass.renderToScreen).toBe(false);
 			}
 
-			// Re-enabling renderPass restores trailingCopyPass fallback; re-enabling group hands screen output back to group pass
+			// re-enabling renderPass restores trailingCopyPass fallback; re-enabling group hands screen output back to group pass
 			renderPass.enabled = true;
 			await advance(1, 0.016);
 			expect(trailingCopyPass.enabled).toBe(true);

@@ -24,15 +24,10 @@ export type ShockWaveEffectOptions = Partial<NonNullable<ConstructorParameters<t
 /**
  * Angular component that applies a shock wave distortion effect.
  *
- * This effect creates an expanding ring distortion that simulates a
- * shock wave or explosion ripple emanating from a point in the scene.
- *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-shock-wave
- *     [options]="{ speed: 2, maxRadius: 1, waveSize: 0.2, amplitude: 0.05 }"
- *   />
+ *     <ngtp-shock-wave [options]="{ speed: 2, maxRadius: 1, waveSize: 0.2, amplitude: 0.05 }" />
  * </ngtp-effect-composer>
  * ```
  */
@@ -62,7 +57,6 @@ export class NgtpShockWave {
 	 */
 	options = input({} as Omit<ShockWaveEffectOptions, 'blendFunction'>);
 
-	/** Reference to the host NgtpEffect directive */
 	protected hostEffect = inject(NgtpEffect, { host: true });
 
 	effectRef = viewChild<ElementRef<ShockWaveEffect>>('effect');

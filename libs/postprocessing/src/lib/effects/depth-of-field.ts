@@ -22,22 +22,18 @@ export type DepthOfFieldOptions = NonNullable<ConstructorParameters<typeof Depth
 /**
  * Angular component that applies a depth of field effect to the scene.
  *
- * This effect simulates the focus behavior of real camera lenses, blurring
- * objects that are outside the focal range. Can be configured for autofocus
- * by providing a target position.
- *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-depth-of-field [options]="{ focusDistance: 0, focalLength: 0.02, bokehScale: 2 }" />
+ *     <ngtp-depth-of-field [options]="{ focusDistance: 0, focalLength: 0.02, bokehScale: 2 }" />
  * </ngtp-effect-composer>
  * ```
  *
  * @example
  * ```html
- * <!-- With autofocus target -->
+ * <!-- with autofocus target -->
  * <ngtp-effect-composer>
- *   <ngtp-depth-of-field [options]="{ target: [0, 0, 5], bokehScale: 3 }" />
+ *     <ngtp-depth-of-field [options]="{ target: [0, 0, 5], bokehScale: 3 }" />
  * </ngtp-effect-composer>
  * ```
  */
@@ -79,7 +75,7 @@ export class NgtpDepthOfField {
 
 		const dofEffect = new DepthOfFieldEffect(camera, options);
 
-		// Temporary fix that restores DOF 6.21.3 behavior, everything since then lets shapes leak through the blur
+		// temporary fix that restores DOF 6.21.3 behavior, everything since then lets shapes leak through the blur
 		dofEffect.maskFunction = MaskFunction.MULTIPLY_RGB_SET_ALPHA;
 		this.initialFocusDistances.set(dofEffect, dofEffect.cocMaterial.focusDistance);
 
@@ -114,9 +110,7 @@ export class NgtpDepthOfField {
 
 			if (custom) {
 				const existingTexture = dofEffect.cocMaterial.uniforms['depthBuffer']?.value as
-					| THREE.Texture
-					| null
-					| undefined;
+					THREE.Texture | null | undefined;
 				if (
 					existingTexture &&
 					existingTexture !== custom.texture &&

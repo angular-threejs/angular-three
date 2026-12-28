@@ -1,8 +1,9 @@
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, effect, input } from '@angular/core';
-import { NgtArgs, NgtVector2, injectStore, pick } from 'angular-three';
+import { NgtArgs, NgtVector2, injectStore, omit, pick } from 'angular-three';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { GlitchEffect, GlitchMode } from 'postprocessing';
 import * as THREE from 'three';
+import { areOptionsEqual } from '../pass-utils';
 
 /**
  * Configuration options for the glitch effect.
@@ -32,22 +33,18 @@ const defaultOptions: GlitchOptions = { active: true };
 /**
  * Angular component that applies a glitch effect to the scene.
  *
- * This effect simulates digital glitches with customizable timing, strength,
- * and chromatic aberration. Can be toggled on/off and configured for different
- * glitch modes.
- *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-glitch [options]="{ delay: [1.5, 3.5], duration: [0.6, 1.0] }" />
+ *     <ngtp-glitch [options]="{ delay: [1.5, 3.5], duration: [0.6, 1.0] }" />
  * </ngtp-effect-composer>
  * ```
  *
  * @example
  * ```html
- * <!-- Constant glitch mode -->
+ * <!-- constant glitch mode -->
  * <ngtp-effect-composer>
- *   <ngtp-glitch [options]="{ mode: GlitchMode.CONSTANT_MILD, active: true }" />
+ *     <ngtp-glitch [options]="{ mode: GlitchMode.CONSTANT_MILD, active: true }" />
  * </ngtp-effect-composer>
  * ```
  */
@@ -70,11 +67,11 @@ export class NgtpGlitch {
 
 	private active = pick(this.options, 'active');
 	private mode = pick(this.options, 'mode');
-	private ratio = pick(this.options, 'ratio');
-	private dtSize = pick(this.options, 'dtSize');
-	private columns = pick(this.options, 'columns');
-	private blendFunction = pick(this.options, 'blendFunction');
-	private perturbationMap = pick(this.options, 'perturbationMap');
+	private effectOptions = omit(
+		this.options,
+		['active', 'mode', 'delay', 'duration', 'chromaticAberrationOffset', 'strength'],
+		areOptionsEqual,
+	);
 
 	private delay = this.optionalVector2('delay');
 	private duration = this.optionalVector2('duration');
@@ -83,18 +80,10 @@ export class NgtpGlitch {
 
 	private store = injectStore();
 
-	/**
-	 * The underlying GlitchEffect instance.
-	 * Created with the configured options and vector2 parameters.
-	 */
 	effect = computed(
 		() =>
 			new GlitchEffect({
-				ratio: this.ratio(),
-				dtSize: this.dtSize(),
-				columns: this.columns(),
-				blendFunction: this.blendFunction(),
-				perturbationMap: this.perturbationMap(),
+				...this.effectOptions(),
 				delay: this.delay(),
 				duration: this.duration(),
 				chromaticAberrationOffset: this.chromaticAberrationOffset(),

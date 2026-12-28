@@ -10,12 +10,13 @@ import {
 	input,
 	viewChild,
 } from '@angular/core';
-import { NgtArgs, NgtVector3, beforeRender, injectStore, pick, vector3 } from 'angular-three';
+import { NgtArgs, NgtVector3, beforeRender, injectStore, omit, pick, vector3 } from 'angular-three';
 import { easing } from 'maath';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { CopyPass, DepthOfFieldEffect, DepthPickingPass } from 'postprocessing';
 import * as THREE from 'three';
 import { NgtpEffectComposer } from '../effect-composer';
+import { areOptionsEqual } from '../pass-utils';
 
 type DOFOptions = NonNullable<ConstructorParameters<typeof DepthOfFieldEffect>[1]>;
 
@@ -40,16 +41,11 @@ const defaultOptions: AutofocusOptions = {
 		@if (debugSize(); as debugSize) {
 			<ngt-mesh #hitpointMesh>
 				<ngt-sphere-geometry *args="[debugSize, 16, 16]" />
-				<ngt-mesh-basic-material [color]="'#00ff00'" [opacity]="1" [transparent]="true" [depthWrite]="false" />
+				<ngt-mesh-basic-material color="#00ff00" [opacity]="1" transparent [depthWrite]="false" />
 			</ngt-mesh>
 			<ngt-mesh #targetMesh>
 				<ngt-sphere-geometry *args="[debugSize / 2, 16, 16]" />
-				<ngt-mesh-basic-material
-					[color]="'#00ff00'"
-					[opacity]="0.5"
-					[transparent]="true"
-					[depthWrite]="false"
-				/>
+				<ngt-mesh-basic-material color="#00ff00" [opacity]="0.5" transparent [depthWrite]="false" />
 			</ngt-mesh>
 		}
 	`,
@@ -75,10 +71,10 @@ export class NgtpAutofocus {
 	private targetMeshRef = viewChild<ElementRef<THREE.Mesh>>('targetMesh');
 
 	private target = vector3(this.options, 'target', true);
+	private dofOptions = omit(this.options, ['target', 'mouse', 'debug', 'manual', 'smoothTime'], areOptionsEqual);
 
 	dofEffect = computed(() => {
-		const [camera, options] = [this.effectComposer.camera(), this.options()];
-		const { target: _, mouse: __, debug: ___, manual: ____, smoothTime: _____, ...dofOptions } = options;
+		const [camera, dofOptions] = [this.effectComposer.camera(), this.dofOptions()];
 		const dof = new DepthOfFieldEffect(camera, dofOptions);
 		dof.target = new THREE.Vector3().copy(this.hitpoint);
 		return dof;
@@ -108,6 +104,12 @@ export class NgtpAutofocus {
 		effect((onCleanup) => {
 			const dof = this.dofEffect();
 			onCleanup(() => dof.dispose());
+		});
+
+		effect(() => {
+			this.target();
+			this.options();
+			this.store.snapshot.invalidate();
 		});
 
 		beforeRender(({ delta }) => {

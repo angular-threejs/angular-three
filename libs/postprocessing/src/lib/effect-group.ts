@@ -36,10 +36,10 @@ import {
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-effect-group [enabled]="bloomEnabled()">
- *     <ngtp-bloom [options]="{ intensity: 1, luminanceThreshold: 0.9 }" />
- *     <ngtp-vignette [options]="{ darkness: 0.5 }" />
- *   </ngtp-effect-group>
+ *     <ngtp-effect-group [enabled]="bloomEnabled()">
+ *         <ngtp-bloom [options]="{ intensity: 1, luminanceThreshold: 0.9 }" />
+ *         <ngtp-vignette [options]="{ darkness: 0.5 }" />
+ *     </ngtp-effect-group>
  * </ngtp-effect-composer>
  * ```
  */
