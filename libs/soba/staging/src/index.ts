@@ -22,3 +22,5 @@ export * from './lib/sky';
 export * from './lib/sparkles';
 export { NgtsSpotLight, NgtsSpotLightOptions, NgtsSpotLightShadow } from './lib/spot-light';
 export * from './lib/stage';
+export * from './lib/stars';
+export * from './lib/trail';
