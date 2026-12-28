@@ -16,6 +16,7 @@ import {
 	signal,
 	SkipSelf,
 	TemplateRef,
+	untracked,
 	ViewContainerRef,
 } from '@angular/core';
 import * as THREE from 'three';
@@ -25,6 +26,7 @@ import { extend } from './renderer/catalogue';
 import {
 	createRendererNode,
 	getRendererAnchor,
+	isRendererNode,
 	isRendererNodeType,
 	NgtRendererClassId,
 	NgtRendererNode,
@@ -32,8 +34,15 @@ import {
 } from './renderer/state';
 import { attachThreeNodes, removeThreeChild } from './renderer/utils';
 import { injectStore, NGT_STORE } from './store';
-import type { NgtComputeFunction, NgtEventManager, NgtInstanceNode, NgtSize, NgtState, NgtViewport } from './types';
-import { is } from './utils/is';
+import type {
+	NgtComputeFunction,
+	NgtEventManager,
+	NgtInstanceNode,
+	NgtInstanceState,
+	NgtSize,
+	NgtState,
+	NgtViewport,
+} from './types';
 import { makeId } from './utils/make';
 import { omit, pick } from './utils/parameters';
 import { signalState, SignalState } from './utils/signal-state';
@@ -246,24 +255,61 @@ function capturePortalLocalState(parent: NgtState, current: NgtState, runtime: P
 	}
 }
 
+function isPreparedInstanceState(state: NgtInstanceState | undefined): state is NgtInstanceState {
+	return (
+		!!state &&
+		typeof state.objects === 'function' &&
+		typeof state.nonObjects === 'function' &&
+		typeof state.parent === 'function'
+	);
+}
+
+function collectLogicalPortalThreeChildren(node: NgtRendererNode | undefined, out: Set<NgtInstanceNode>) {
+	if (!node || !isRendererNode(node)) return;
+	for (const child of node.__ngt_renderer__[NgtRendererClassId.children]) {
+		const type = child.__ngt_renderer__[NgtRendererClassId.type];
+		if (type === 'three') {
+			out.add(child as unknown as NgtInstanceNode);
+		} else if (type === 'platform' || type === 'comment') {
+			collectLogicalPortalThreeChildren(child, out);
+		}
+	}
+}
+
 function movePortalChildren(
 	store: SignalState<NgtState>,
 	previousContainer: ManagedPortalContainer | undefined,
 	nextContainer: ManagedPortalContainer,
+	portalHost?: NgtRendererNode<'portal'>,
 ) {
 	if (!previousContainer || previousContainer === nextContainer) return;
 	const previousState = getInstanceState(previousContainer);
-	if (!previousState) return;
-	const children = [...previousState.objects(), ...previousState.nonObjects()];
-	for (const child of children) {
+	const candidates = new Set<NgtInstanceNode>();
+	if (portalHost) {
+		collectLogicalPortalThreeChildren(portalHost, candidates);
+	}
+	if (Array.isArray((previousContainer as THREE.Object3D).children)) {
+		for (const child of (previousContainer as THREE.Object3D).children) {
+			if (getInstanceState(child)) candidates.add(child as unknown as NgtInstanceNode);
+		}
+	}
+	if (isPreparedInstanceState(previousState)) {
+		for (const obj of previousState.objects()) candidates.add(obj);
+		for (const nonObj of previousState.nonObjects()) candidates.add(nonObj);
+	}
+
+	for (const child of candidates) {
 		const childState = getInstanceState(child);
-		if (childState?.store !== store || childState.parent() !== previousContainer) continue;
+		const childParent = isPreparedInstanceState(childState) ? untracked(childState.parent) : null;
+		if (childState?.store !== store || childParent !== previousContainer) continue;
 		removeThreeChild(child, previousContainer, false);
 		attachThreeNodes(nextContainer, child, undefined, store);
 	}
 }
 
 interface PortalRuntime {
+	portalStore: SignalState<NgtState>;
+	previousStore: SignalState<NgtState>;
 	pointer: THREE.Vector2;
 	raycaster: THREE.Raycaster;
 	localEvents: Partial<NgtEventManager<any>>;
@@ -275,7 +321,7 @@ interface PortalRuntime {
 	localState: Partial<Pick<NgtState, PortalLocalStateKey>>;
 	localStateTrackers: Record<PortalLocalStateKey, PortalLocalStateTracker>;
 	container?: ManagedPortalContainer;
-	containerClaim?: { container: ManagedPortalContainer; release: () => void };
+	containerClaim?: { container: ManagedPortalContainer; state: NgtInstanceState; release: () => void };
 }
 
 const portalRuntimes = new WeakMap<SignalState<NgtState>, PortalRuntime>();
@@ -285,7 +331,48 @@ interface PortalContainerOwnership {
 	claims: Array<{ token: symbol; store: SignalState<NgtState> }>;
 }
 
-const portalContainerOwnership = new WeakMap<THREE.Object3D, PortalContainerOwnership>();
+const portalContainerOwnership = new WeakMap<NgtInstanceState, PortalContainerOwnership>();
+const activePortalsByContainer = new WeakMap<THREE.Object3D, Set<PortalRuntime>>();
+const portalManagedStates = new WeakSet<NgtInstanceState>();
+
+function untrackActivePortalContainer(container: THREE.Object3D | undefined, runtime: PortalRuntime) {
+	if (!container) return;
+	const set = activePortalsByContainer.get(container);
+	if (!set) return;
+	set.delete(runtime);
+	if (set.size === 0) activePortalsByContainer.delete(container);
+}
+
+function trackActivePortalContainer(container: THREE.Object3D, runtime: PortalRuntime) {
+	let set = activePortalsByContainer.get(container);
+	if (!set) {
+		set = new Set();
+		activePortalsByContainer.set(container, set);
+	}
+	set.add(runtime);
+}
+
+function isAncestorStoreScene(container: THREE.Object3D, store: SignalState<NgtState>): boolean {
+	let current: SignalState<NgtState> | null | undefined = store;
+	while (current) {
+		if (current.snapshot.scene === container) return true;
+		current = current.snapshot.previousRoot;
+	}
+	return false;
+}
+
+function shouldClaimPortalContainer(
+	container: ManagedPortalContainer,
+	instanceState: NgtInstanceState,
+	previousStore: SignalState<NgtState>,
+): boolean {
+	return (
+		portalManagedStates.has(instanceState) &&
+		isPreparedInstanceState(instanceState) &&
+		untracked(instanceState.parent) === null &&
+		!isAncestorStoreScene(container, previousStore)
+	);
+}
 
 function claimPortalContainer(
 	container: ManagedPortalContainer,
@@ -295,10 +382,13 @@ function claimPortalContainer(
 	const instanceState = getInstanceState(container);
 	if (!instanceState) return () => undefined;
 
-	let ownership = portalContainerOwnership.get(container);
+	let ownership = portalContainerOwnership.get(instanceState);
 	if (!ownership) {
-		ownership = { baseline: instanceState.store ?? fallback, claims: [] };
-		portalContainerOwnership.set(container, ownership);
+		ownership = {
+			baseline: portalManagedStates.has(instanceState) ? fallback : (instanceState.store ?? fallback),
+			claims: [],
+		};
+		portalContainerOwnership.set(instanceState, ownership);
 	}
 
 	const token = Symbol('portal-container');
@@ -309,14 +399,32 @@ function claimPortalContainer(
 	return () => {
 		if (!active) return;
 		active = false;
-		const current = portalContainerOwnership.get(container);
+		const current = portalContainerOwnership.get(instanceState);
 		if (!current) return;
 		const index = current.claims.findIndex((claim) => claim.token === token);
 		if (index >= 0) current.claims.splice(index, 1);
 		const latest = current.claims.at(-1);
-		instanceState.store = latest?.store ?? current.baseline;
-		if (!latest) portalContainerOwnership.delete(container);
+		if (
+			getInstanceState(container) === instanceState &&
+			isPreparedInstanceState(instanceState) &&
+			untracked(instanceState.parent) === null
+		) {
+			instanceState.store = latest?.store ?? current.baseline;
+		}
+		if (!latest) portalContainerOwnership.delete(instanceState);
 	};
+}
+
+function rebindActivePortalsOnContainer(container: ManagedPortalContainer, instanceState: NgtInstanceState) {
+	const peers = activePortalsByContainer.get(container);
+	if (!peers) return;
+	for (const peer of peers) {
+		if (peer.container !== container || peer.containerClaim?.state === instanceState) continue;
+		if (!shouldClaimPortalContainer(container, instanceState, peer.previousStore)) continue;
+		peer.containerClaim?.release();
+		const nextRelease = claimPortalContainer(container, peer.portalStore, peer.previousStore);
+		peer.containerClaim = { container, state: instanceState, release: nextRelease };
+	}
 }
 
 /**
@@ -368,6 +476,8 @@ function claimPortalContainer(
 				});
 
 				const runtime: PortalRuntime = {
+					portalStore: store,
+					previousStore,
 					pointer,
 					raycaster,
 					localEvents: {},
@@ -450,9 +560,22 @@ export class NgtPortalImpl {
 			const runtime = portalRuntimes.get(this.portalStore);
 			if (!runtime) throw new Error('[NGT] Portal store runtime was not initialized');
 
-			const instanceContainer = is.instance(inputContainer)
-				? inputContainer
-				: prepare(inputContainer, 'ngt-portal', { store: this.previousStore });
+			const existingState = getInstanceState(inputContainer);
+			let instanceContainer: NgtInstanceNode<THREE.Object3D>;
+			if (!isPreparedInstanceState(existingState)) {
+				if (existingState) {
+					delete (inputContainer as unknown as Record<string, unknown>)['__ngt__'];
+				}
+				instanceContainer = prepare(inputContainer, 'ngt-portal', { store: this.previousStore });
+				const preparedState = getInstanceState(instanceContainer);
+				if (preparedState) portalManagedStates.add(preparedState);
+			} else {
+				instanceContainer = inputContainer as NgtInstanceNode<THREE.Object3D>;
+				if (existingState.store === null && !isRendererNode(inputContainer)) {
+					existingState.store = this.previousStore;
+					portalManagedStates.add(existingState);
+				}
+			}
 			const container: ManagedPortalContainer = isRendererNodeType(instanceContainer, 'three')
 				? instanceContainer
 				: createRendererNode('three', instanceContainer, this.document);
@@ -463,12 +586,29 @@ export class NgtPortalImpl {
 			}
 
 			const instanceState = getInstanceState(container);
-			if (instanceState && runtime.container !== container) {
-				const nextRelease = claimPortalContainer(container, this.portalStore, this.previousStore);
-				movePortalChildren(this.portalStore, runtime.container, container);
-				runtime.containerClaim?.release();
-				runtime.container = container;
-				runtime.containerClaim = { container, release: nextRelease };
+			if (instanceState) {
+				const shouldClaim = shouldClaimPortalContainer(container, instanceState, this.previousStore);
+				if (shouldClaim) {
+					rebindActivePortalsOnContainer(container, instanceState);
+				}
+				if (runtime.container !== container) {
+					const nextRelease = shouldClaim
+						? claimPortalContainer(container, this.portalStore, this.previousStore)
+						: undefined;
+					movePortalChildren(
+						this.portalStore,
+						runtime.container,
+						container,
+						portalAnchor?.kind === 'portal' ? portalAnchor.domParent : undefined,
+					);
+					untrackActivePortalContainer(runtime.container, runtime);
+					runtime.containerClaim?.release();
+					runtime.container = container;
+					trackActivePortalContainer(container, runtime);
+					runtime.containerClaim = nextRelease
+						? { container, state: instanceState, release: nextRelease }
+						: undefined;
+				}
 			}
 
 			this.portalStore.update(
@@ -498,6 +638,7 @@ export class NgtPortalImpl {
 		inject(DestroyRef).onDestroy(() => {
 			const runtime = portalRuntimes.get(this.portalStore);
 			runtime?.containerClaim?.release();
+			if (runtime) untrackActivePortalContainer(runtime.container, runtime);
 			runtime?.invalidationListeners.clear();
 			portalRuntimes.delete(this.portalStore);
 		});
