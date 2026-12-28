@@ -59,6 +59,18 @@ const routes: Routes = [
 		},
 	},
 	{
+		path: 'kinetic-bay',
+		loadComponent: () => import('./kinetic-bay/kinetic-bay'),
+		title: 'Angular Three Demo - Orbital Calibration & Portal Bay',
+		data: {
+			credits: {
+				title: 'Core *parent <-> *args & NgtPortal Ownership Bay',
+				link: 'https://angularthree.org',
+				class: 'text-white',
+			},
+		},
+	},
+	{
 		path: '',
 		redirectTo: 'basic',
 		pathMatch: 'full',

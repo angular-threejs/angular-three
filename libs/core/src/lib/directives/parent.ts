@@ -4,7 +4,7 @@ import { setRendererAnchor } from '../renderer/state';
 import { injectStore } from '../store';
 import { NgtNullish } from '../types';
 import { resolveRef } from '../utils/resolve-ref';
-import { NgtCommonDirective } from './common';
+import { NGT_COMMON_DIRECTIVE, NgtCommonDirective } from './common';
 
 /**
  * Structural directive for specifying a custom parent for Three.js objects.
@@ -31,7 +31,10 @@ import { NgtCommonDirective } from './common';
  * </ngt-mesh>
  * ```
  */
-@Directive({ selector: 'ng-template[parent]' })
+@Directive({
+	selector: 'ng-template[parent]',
+	providers: [{ provide: NGT_COMMON_DIRECTIVE, useExisting: NgtParent }],
+})
 export class NgtParent extends NgtCommonDirective<THREE.Object3D | null | undefined> {
 	parent = input.required<
 		| string

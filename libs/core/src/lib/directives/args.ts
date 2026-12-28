@@ -1,6 +1,6 @@
 import { computed, Directive, input, linkedSignal } from '@angular/core';
 import { setRendererAnchor } from '../renderer/state';
-import { NgtCommonDirective } from './common';
+import { NGT_COMMON_DIRECTIVE, NgtCommonDirective } from './common';
 
 /**
  * Structural directive for passing constructor arguments to Three.js elements.
@@ -20,7 +20,10 @@ import { NgtCommonDirective } from './common';
  * <ngt-primitive *args="[myObject]" />
  * ```
  */
-@Directive({ selector: 'ng-template[args]' })
+@Directive({
+	selector: 'ng-template[args]',
+	providers: [{ provide: NGT_COMMON_DIRECTIVE, useExisting: NgtArgs }],
+})
 export class NgtArgs extends NgtCommonDirective<any[]> {
 	args = input.required<any[] | null>();
 
@@ -38,6 +41,6 @@ export class NgtArgs extends NgtCommonDirective<any[]> {
 	}
 
 	validate() {
-		return !this.injected && !!this.injectedValue?.length;
+		return !this.injected && !!this.injectedValue?.length && !this.shouldSkipRender();
 	}
 }

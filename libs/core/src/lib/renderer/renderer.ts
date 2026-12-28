@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 import { NgtArgs } from '../directives/args';
-import { NgtCommonDirective } from '../directives/common';
+import { commentInsertionAnchor, NgtCommonDirective } from '../directives/common';
 import { NgtParent } from '../directives/parent';
 import { flushAncestorNotifications, getInstanceState, prepare } from '../instance';
 import {
@@ -387,8 +387,12 @@ export class NgtRenderer2 implements Renderer2 {
 			// A comment is a logical anchor. It remains in the ordered host tree even when
 			// the physical Three graph has no corresponding node.
 			// comment usually means it's part of a templateRef ViewContainerRef or structural directive
-			// if parent is not three, we'll delegate to the renderer
-			if (pRS[NgtRendererClassId.type] !== 'three') {
+			// if parent is not three or portal, we'll delegate to the renderer
+			if (
+				pRS[NgtRendererClassId.type] !== 'three' &&
+				pRS[NgtRendererClassId.type] !== 'portal' &&
+				(!refChild || refChild['parentNode'] === parent)
+			) {
 				delegatedFn();
 			}
 
@@ -429,7 +433,15 @@ export class NgtRenderer2 implements Renderer2 {
 				cRS[NgtRendererClassId.type] === 'portal' ||
 				cRS[NgtRendererClassId.type] === 'text')
 		) {
-			if (isRendererNodeType(newChild, 'platform')) this.attachThreeDescendants(parent, newChild);
+			if (isRendererNodeType(newChild, 'platform')) {
+				const insertionReference = this.findThreeReferenceAfterLogicalNode(parent, newChild);
+				this.attachThreeDescendants(
+					parent,
+					newChild,
+					insertionReference,
+					this.findNearestPortalStore(newChild),
+				);
+			}
 			return;
 		}
 
@@ -437,6 +449,20 @@ export class NgtRenderer2 implements Renderer2 {
 			const portalContainer = parent.__ngt_renderer__[NgtRendererClassId.portalContainer];
 			if (portalContainer)
 				return this.appendThreeRendererNodes(portalContainer, newChild, refChild, this.portalStore(parent));
+			return;
+		}
+
+		if (
+			isRendererNodeType(parent, 'portal') &&
+			(cRS[NgtRendererClassId.type] === 'platform' ||
+				cRS[NgtRendererClassId.type] === 'portal' ||
+				cRS[NgtRendererClassId.type] === 'text')
+		) {
+			const portalContainer = parent.__ngt_renderer__[NgtRendererClassId.portalContainer];
+			if (portalContainer && isRendererNodeType(newChild, 'platform')) {
+				const insertionReference = this.findThreeReferenceAfterLogicalNode(portalContainer, newChild);
+				this.attachThreeDescendants(portalContainer, newChild, insertionReference, this.portalStore(parent));
+			}
 			return;
 		}
 
@@ -453,7 +479,11 @@ export class NgtRenderer2 implements Renderer2 {
 		refChild: NgtRendererNode,
 		isMove?: boolean,
 	): void {
-		const referenceAnchor = getRendererAnchor(refChild);
+		if (isRendererNodeType(newChild, 'comment') && refChild && typeof refChild === 'object') {
+			commentInsertionAnchor.set(newChild, refChild);
+		}
+
+		const referenceAnchor = this.resolveReferenceAnchor(refChild);
 		if (
 			referenceAnchor &&
 			(referenceAnchor.kind === 'canvas' || referenceAnchor.kind === 'portal') &&
@@ -533,11 +563,15 @@ export class NgtRenderer2 implements Renderer2 {
 		}
 
 		if (
-			pRS[NgtRendererClassId.type] === 'three' &&
+			(pRS[NgtRendererClassId.type] === 'three' || pRS[NgtRendererClassId.type] === 'portal') &&
 			(cRS[NgtRendererClassId.type] === 'platform' ||
 				cRS[NgtRendererClassId.type] === 'portal' ||
 				cRS[NgtRendererClassId.type] === 'text')
 		) {
+			return;
+		}
+
+		if (oldChild['parentNode'] !== parent) {
 			return;
 		}
 
@@ -836,15 +870,28 @@ export class NgtRenderer2 implements Renderer2 {
 		}
 
 		const before = this.findThreeInsertionReference(parent, child, refChild);
-		const anchor = getRendererAnchor(refChild);
+		const directAnchor = getRendererAnchor(refChild);
 		const attachmentStore =
-			storeOverride ?? (anchor?.kind === 'canvas' || anchor?.kind === 'portal' ? anchor.store : undefined);
+			storeOverride ??
+			this.findNearestPortalStore(child) ??
+			(directAnchor?.kind === 'canvas' || directAnchor?.kind === 'portal' ? directAnchor.store : undefined);
 		attachThreeNodes(parent, child, is.instance(before) ? before : null, attachmentStore);
 		return;
 	}
 
-	private setNodeRelationship(parent: NgtRendererNode, child: NgtRendererNode, refChild?: NgtRendererNode | null) {
+	private resolveReferenceAnchor(refChild?: NgtRendererNode | null) {
 		const anchor = getRendererAnchor(refChild);
+		if (anchor && (anchor.kind === 'canvas' || anchor.kind === 'portal')) return anchor;
+		const refParent = isRendererNode(refChild) ? refChild.__ngt_renderer__[NgtRendererClassId.parent] : undefined;
+		if (isRendererNodeType(refParent, 'portal')) {
+			const parentAnchor = getRendererAnchor(refParent);
+			if (parentAnchor?.kind === 'portal') return parentAnchor;
+		}
+		return undefined;
+	}
+
+	private setNodeRelationship(parent: NgtRendererNode, child: NgtRendererNode, refChild?: NgtRendererNode | null) {
+		const anchor = this.resolveReferenceAnchor(refChild);
 		const logicalParent =
 			anchor?.kind === 'portal' && anchor.domParent && isRendererNode(anchor.domParent)
 				? anchor.domParent
@@ -1053,20 +1100,14 @@ export class NgtRenderer2 implements Renderer2 {
 	}
 
 	private getNgtDirective<TDirective extends NgtCommonDirective<any>>(directive: Type<TDirective>) {
-		let directiveInstance: TDirective | undefined;
-
-		let i = this.shared.directiveInjectors.length - 1;
-		while (i >= 0) {
-			const injector = this.shared.directiveInjectors[i];
-			const instance = injector.get(directive, null);
-			if (instance && typeof instance === 'object' && instance.validate()) {
-				directiveInstance = instance;
-				break;
+		for (let i = this.shared.directiveInjectors.length - 1; i >= 0; i--) {
+			const instance = this.shared.directiveInjectors[i].get(directive, null);
+			if (instance && typeof instance === 'object') {
+				return instance.validate() ? instance : undefined;
 			}
-			i--;
 		}
 
-		return directiveInstance;
+		return undefined;
 	}
 
 	[NGT_RENDERER_CONTEXT_FLAG] = <T>(injector: Injector, callback: () => T) => {
