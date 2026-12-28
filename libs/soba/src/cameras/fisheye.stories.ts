@@ -41,7 +41,7 @@ const GALLERY_CUBES: GalleryCube[] = CUBE_COLORS.map((cubeColor, index) => {
 	template: `
 		<ngts-fisheye [options]="options()">
 			<!-- Central rotating torus -->
-			<ngt-mesh #torus [position]="[0, 0.35, 0]">
+			<ngt-mesh #torus [position.y]="0.35">
 				<ngt-torus-geometry *args="[1.05, 0.32, 24, 64]" />
 				<ngt-mesh-standard-material
 					color="#e2e8f0"
@@ -73,7 +73,7 @@ const GALLERY_CUBES: GalleryCube[] = CUBE_COLORS.map((cubeColor, index) => {
 				</ngt-mesh>
 			}
 
-			<ngt-grid-helper *args="[14, 14, '#475569', '#1e293b']" [position]="[0, -1.6, 0]" />
+			<ngt-grid-helper *args="[14, 14, '#475569', '#1e293b']" [position.y]="-1.6" />
 		</ngts-fisheye>
 	`,
 	imports: [NgtArgs, NgtsFisheye],

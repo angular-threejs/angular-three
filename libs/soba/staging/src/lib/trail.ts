@@ -33,20 +33,11 @@ import { Group } from 'three';
 
 type OmitTarget<T> = T extends unknown ? Omit<T, 'target'> : never;
 
-/**
- * Configuration options for the NgtsTrail component.
- * Combines Three.js group element options with trail-specific properties,
- * preserving the custom `{ geometry, material }` discriminated union.
- */
 export type NgtsTrailOptions = Partial<Omit<NgtThreeElements['ngt-group'], 'attach' | 'dispose' | 'children'>> &
 	OmitTarget<TrailProps>;
 
 const defaultAttenuation = (width: number) => width;
 
-/**
- * Default options for the trail effect.
- * @default { width: 0.2, length: 1, decay: 1, local: false, stride: 0, interval: 1, instanceCount: 10 }
- */
 const defaultTrailOptions: NgtsTrailOptions = {
 	width: 0.2,
 	length: 1,
@@ -81,16 +72,16 @@ function normalizeLength(length: number | undefined): { disabled: boolean; safeL
  * ```html
  * <!-- Implicit projected target -->
  * <ngts-trail [options]="{ width: 1, length: 4, color: '#f8d628' }">
- *   <ngt-mesh>
- *     <ngt-sphere-geometry *args="[0.25, 16, 16]" />
- *     <ngt-mesh-basic-material color="#f8d628" />
- *   </ngt-mesh>
+ *     <ngt-mesh>
+ *         <ngt-sphere-geometry *args="[0.25, 16, 16]" />
+ *         <ngt-mesh-basic-material color="#f8d628" />
+ *     </ngt-mesh>
  * </ngts-trail>
  *
  * <!-- Explicit target reference -->
  * <ngt-mesh #targetMesh>
- *   <ngt-box-geometry />
- *   <ngt-mesh-standard-material />
+ *     <ngt-box-geometry />
+ *     <ngt-mesh-standard-material />
  * </ngt-mesh>
  * <ngts-trail [target]="targetMesh" [options]="{ width: 0.5, length: 6, decay: 1 }" />
  * ```
@@ -102,15 +93,9 @@ function normalizeLength(length: number | undefined): { disabled: boolean; safeL
 			<ng-content />
 		</ngt-group>
 		@if (trail(); as trail) {
-			@if (trailParity()) {
-				<ng-container *parent="trailParent()">
-					<ngt-primitive *args="[trail]" />
-				</ng-container>
-			} @else {
-				<ng-container *parent="trailParent()">
-					<ngt-primitive *args="[trail]" />
-				</ng-container>
-			}
+			<ng-container *parent="trailParent()">
+				<ngt-primitive *args="[trail]" />
+			</ng-container>
 		}
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -118,13 +103,8 @@ function normalizeLength(length: number | undefined): { disabled: boolean; safeL
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NgtsTrail {
-	/**
-	 * Explicit object for the trail to follow.
-	 * When omitted, the first projected child object inside `<ngts-trail>` is used.
-	 */
 	target = input<ElementRef<THREE.Object3D | undefined> | THREE.Object3D | null | undefined>();
 
-	/** Configuration options for the trail effect and anchor group. */
 	options = input<NgtsTrailOptions, '' | NgtsTrailOptions>(defaultTrailOptions, {
 		transform: mergeInputs(defaultTrailOptions) as (value: '' | NgtsTrailOptions) => NgtsTrailOptions,
 	});
@@ -143,7 +123,6 @@ export class NgtsTrail {
 		'material',
 	]);
 
-	/** Reference to the anchor group hosting projected children. */
 	anchorRef = viewChild<ElementRef<THREE.Group>>('anchor');
 
 	private store = injectStore();
@@ -167,13 +146,8 @@ export class NgtsTrail {
 	private disposedTrails = new WeakSet<Trail>();
 	private ownedTrails = new WeakSet<THREE.Object3D>();
 	private isLengthDisabled = false;
-	private trailGeneration = 0;
 	private tmpOrigin = new THREE.Vector3();
 
-	/**
-	 * The resolved `THREE.Object3D` followed by the trail, either from `[target]`
-	 * or the first projected child of `#anchor`.
-	 */
 	resolvedTarget: Signal<THREE.Object3D | undefined> = computed(() => {
 		const explicit = resolveRef(this.target() ?? undefined);
 		if (explicit) return explicit;
@@ -196,10 +170,6 @@ export class NgtsTrail {
 		return this.store.scene();
 	});
 
-	/**
-	 * The underlying `Trail` instance, or `null` while no target is resolved.
-	 * Recreated only when the resolved target, custom geometry, or custom material changes.
-	 */
 	readonly trail: Signal<Trail | null> = computed(() => {
 		const target = this.resolvedTarget();
 		const geometry = this.geometry();
@@ -261,13 +231,7 @@ export class NgtsTrail {
 		}
 
 		this.currentTrail = instance;
-		this.trailGeneration++;
 		return instance;
-	});
-
-	protected trailParity = computed(() => {
-		this.trail();
-		return this.trailGeneration % 2 === 0;
 	});
 
 	constructor() {
@@ -318,7 +282,11 @@ export class NgtsTrail {
 			const lengthChanged = trail.trailData.points.length !== prevPointsLength;
 			if (localChanged || (isLocal && lengthChanged)) {
 				this.resetTrailHistory(trail, target, isLocal);
+			} else {
+				this.syncTrailGeometry(trail);
 			}
+
+			this.requestFrame();
 		});
 
 		effect(() => {
@@ -349,6 +317,12 @@ export class NgtsTrail {
 		});
 	}
 
+	private requestFrame() {
+		if (this.store.snapshot.internal.frames === 0) {
+			this.store.snapshot.invalidate();
+		}
+	}
+
 	private resetTrailHistory(trail: Trail, target: THREE.Object3D, local: boolean) {
 		let origin: THREE.Vector3;
 		if (local) {
@@ -368,6 +342,10 @@ export class NgtsTrail {
 		const trailTemp = (trail as unknown as { trailTemp?: { prevPosition?: THREE.Vector3 } }).trailTemp;
 		trailTemp?.prevPosition?.copy(origin);
 
+		this.syncTrailGeometry(trail);
+	}
+
+	private syncTrailGeometry(trail: Trail) {
 		if (trail.trailData.isUsingCustomGeometry) {
 			const updateInstances = (trail as unknown as { updateInstances?: () => void }).updateInstances;
 			if (typeof updateInstances === 'function') {
@@ -378,7 +356,7 @@ export class NgtsTrail {
 				setPoints?: (pts: Float32Array, att?: (w: number) => number) => void;
 			};
 			if (typeof geometry.setPoints === 'function') {
-				geometry.setPoints(points, trail.trailParams.attenuation);
+				geometry.setPoints(trail.trailData.points, trail.trailParams.attenuation);
 			}
 		}
 	}

@@ -1,16 +1,11 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { extend } from 'angular-three';
+import { extend, getInstanceState } from 'angular-three';
 import { NgtTestBed } from 'angular-three/testing';
-import { createRequire } from 'node:module';
 import * as THREE from 'three';
 import { Group, Mesh } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { NgtsTrail, NgtsTrailOptions } from './trail';
-
-vi.mock('angular-three-soba/vanilla-exports', () =>
-	createRequire(import.meta.url)('@pmndrs/vanilla/core/Trail.cjs.js'),
-);
 
 @Component({
 	template: `
@@ -26,7 +21,7 @@ class ExplicitTargetScene {
 
 @Component({
 	template: `
-		<ngt-group #offsetGroup [position]="[10, 0, 0]">
+		<ngt-group #offsetGroup [position.x]="10">
 			<ngts-trail [options]="options()">
 				<ngt-mesh #projectedMesh />
 			</ngts-trail>
@@ -48,7 +43,7 @@ class ProjectedChildScene {
 
 @Component({
 	template: `
-		<ngt-group #parentGroup [position]="[5, 0, 0]">
+		<ngt-group #parentGroup [position.x]="5">
 			<ngt-mesh #targetMesh />
 		</ngt-group>
 		<ngts-trail [target]="targetMeshRef()" [options]="options()" />
@@ -91,8 +86,8 @@ class ConditionalProjectedChildScene {
 
 @Component({
 	template: `
-		<ngt-group #offsetGroup [position]="[10, 0, 0]">
-			<ngt-mesh #targetMesh [position]="[1, 0, 0]" />
+		<ngt-group #offsetGroup [position.x]="10">
+			<ngt-mesh #targetMesh [position.x]="1" />
 		</ngt-group>
 		<ngts-trail [target]="targetMeshRef()" [options]="options()" />
 	`,
@@ -121,7 +116,7 @@ describe(NgtsTrail.name, () => {
 		const trailComp = instance.trailComp();
 
 		expect(trailComp.trail()).toBeNull();
-		// Only the anchor group is mounted in the scene; no Trail object exists.
+		// only the anchor group is mounted in the scene; no Trail object exists.
 		expect(scene.children.length).toBe(1);
 		expect(scene.children[0]).toBe(trailComp.anchorRef()?.nativeElement);
 	});
@@ -187,7 +182,7 @@ describe(NgtsTrail.name, () => {
 		const trail = trailComp.trail();
 		expect(trail).not.toBeNull();
 		expect(trail?.trailParams.target).toBe(projectedMesh);
-		// World-space trail mounts directly on scene, not inside offsetGroup / anchor
+		// world-space trail mounts directly on scene, not inside offsetGroup / anchor
 		expect(trail?.parent).toBe(scene);
 
 		comp.options.set({ local: true });
@@ -197,7 +192,7 @@ describe(NgtsTrail.name, () => {
 		expect(trail?.parent).toBe(projectedMesh.parent);
 		expect(trail?.parent).toBe(trailComp.anchorRef()?.nativeElement);
 
-		// Recreating trail under an offset group (switching back to world-space with custom geometry) still mounts on scene.
+		// recreating trail under an offset group (switching back to world-space with custom geometry) still mounts on scene.
 		const geo = new THREE.BoxGeometry();
 		const mat = new THREE.MeshBasicMaterial();
 		comp.options.set({ local: false, geometry: geo, material: mat });
@@ -209,8 +204,29 @@ describe(NgtsTrail.name, () => {
 		expect(replacedTrail).not.toBe(trail);
 		expect(replacedTrail?.parent).toBe(scene);
 
+		// recreating trail while local stays false (same trailParent) still mounts on scene,
+		// detaches the prior trail, and notifies the parent's reactive objects() signal.
+		const sceneObjects = getInstanceState(scene)?.objects;
+		expect(sceneObjects?.()).toContain(replacedTrail);
+
+		const geo2 = new THREE.SphereGeometry();
+		const mat2 = new THREE.MeshBasicMaterial();
+		comp.options.set({ local: false, geometry: geo2, material: mat2 });
+		fixture.detectChanges();
+		TestBed.flushEffects();
+
+		const secondReplacedTrail = trailComp.trail();
+		expect(secondReplacedTrail).not.toBeNull();
+		expect(secondReplacedTrail).not.toBe(replacedTrail);
+		expect(secondReplacedTrail?.parent).toBe(scene);
+		expect(replacedTrail?.parent).toBeNull();
+		expect(sceneObjects?.()).toContain(secondReplacedTrail);
+		expect(sceneObjects?.()).not.toContain(replacedTrail);
+
 		geo.dispose();
 		mat.dispose();
+		geo2.dispose();
+		mat2.dispose();
 	});
 
 	it('does not select its own Trail as target when a projected child is removed in local mode and recreates cleanly', () => {
@@ -258,26 +274,26 @@ describe(NgtsTrail.name, () => {
 			return xs;
 		};
 
-		// Parent is at x=10, target is at local x=1 -> local history must be 1 (not world 11)
+		// parent is at x=10, target is at local x=1 -> local history must be 1 (not world 11)
 		expect(xValues(trail.trailData.points).every((x) => x === 1)).toBe(true);
 
 		await advance(1);
 		expect(xValues(trail.trailData.points).every((x) => x === 1)).toBe(true);
 
-		// Changing length while local: true must also stay in local space (x=1)
+		// changing length while local: true must also stay in local space (x=1)
 		comp.options.set({ local: true, length: 2 });
 		fixture.detectChanges();
 		TestBed.flushEffects();
 		expect(trail.trailData.points.length).toBe(60);
 		expect(xValues(trail.trailData.points).every((x) => x === 1)).toBe(true);
 
-		// Switching local: true -> false resets history into world space (x=11)
+		// switching local: true -> false resets history into world space (x=11)
 		comp.options.set({ local: false, length: 2 });
 		fixture.detectChanges();
 		TestBed.flushEffects();
 		expect(xValues(trail.trailData.points).every((x) => x === 11)).toBe(true);
 
-		// Switching local: false -> true resets history back into local space (x=1)
+		// switching local: false -> true resets history back into local space (x=1)
 		comp.options.set({ local: true, length: 2 });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -363,7 +379,7 @@ describe(NgtsTrail.name, () => {
 		const resolution = (
 			trail.trailData.material as unknown as { uniforms: { resolution: { value: THREE.Vector2 } } }
 		).uniforms.resolution.value;
-		// Initial 0x0 size is skipped, preserving MeshLineMaterial's initial (1, 1) resolution.
+		// initial 0x0 size is skipped, preserving MeshLineMaterial's initial (1, 1) resolution.
 		expect(resolution.toArray()).toEqual([1, 1]);
 
 		const updateSizeSpy = vi.spyOn(trail, 'updateSize');
@@ -423,7 +439,7 @@ describe(NgtsTrail.name, () => {
 		expect(firstMesh.frustumCulled).toBe(false);
 		expect(firstMesh.instanceMatrix.usage).toBe(THREE.DynamicDrawUsage);
 
-		// Changing instanceCount recreates the InstancedMesh inside rebuildTrail
+		// changing instanceCount recreates the InstancedMesh inside rebuildTrail
 		instance.options.set({
 			geometry: customGeometry,
 			material: customMaterial,
@@ -469,7 +485,7 @@ describe(NgtsTrail.name, () => {
 
 		expect(redMaterial.color.getHexString()).toBe('ff0000');
 
-		// Updating unrelated options must also preserve the custom material's color
+		// updating unrelated options must also preserve the custom material's color
 		instance.options.set({
 			geometry: customGeometry,
 			material: redMaterial,
@@ -481,7 +497,7 @@ describe(NgtsTrail.name, () => {
 
 		expect(redMaterial.color.getHexString()).toBe('ff0000');
 
-		// Custom ShaderMaterial with a numeric resolution uniform must not throw on creation or resize
+		// custom ShaderMaterial with a numeric resolution uniform must not throw on creation or resize
 		const shaderMaterial = new THREE.ShaderMaterial({
 			uniforms: { resolution: { value: 1 } },
 		});
@@ -549,7 +565,7 @@ describe(NgtsTrail.name, () => {
 
 		instance.target.set(target);
 
-		// (a) Custom ShaderMaterial with a THREE.Vector3 color property retains its exact Vector3 untouched
+		// (a) custom ShaderMaterial with a THREE.Vector3 color property retains its exact Vector3 untouched
 		expect(() => {
 			instance.options.set({
 				geometry: customGeometry,
@@ -562,7 +578,7 @@ describe(NgtsTrail.name, () => {
 		expect(vectorColorMaterial.color).toBe(vectorColor);
 		expect(vectorColorMaterial.color.toArray()).toEqual([0.25, 0.5, 0.75]);
 
-		// Rebuilding with unrelated options also leaves the Vector3 untouched
+		// rebuilding with unrelated options also leaves the Vector3 untouched
 		expect(() => {
 			instance.options.set({
 				geometry: customGeometry,
@@ -577,7 +593,7 @@ describe(NgtsTrail.name, () => {
 		expect(vectorColorMaterial.color).toBe(vectorColor);
 		expect(vectorColorMaterial.color.toArray()).toEqual([0.25, 0.5, 0.75]);
 
-		// (b) Custom ShaderMaterial with a numeric color property does not throw on creation or rebuild
+		// (b) custom ShaderMaterial with a numeric color property does not throw on creation or rebuild
 		expect(() => {
 			instance.options.set({
 				geometry: customGeometry,
@@ -605,6 +621,63 @@ describe(NgtsTrail.name, () => {
 		customGeometry.dispose();
 		vectorColorMaterial.dispose();
 		numericColorMaterial.dispose();
+	});
+
+	it('invalidates an idle demand canvas and syncs geometry across interval > 1 without clobbering queued frames', async () => {
+		const { advance, fixture, store, sceneGraphComponentRef } = NgtTestBed.create(ExplicitTargetScene);
+		const comp = getInstance<ExplicitTargetScene>(sceneGraphComponentRef);
+		const target = new THREE.Object3D();
+
+		// configure a real active demand loop (NgtTestBed defaults frameloop to 'never')
+		const rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 0);
+		try {
+			store.update({ frameloop: 'demand' });
+			store.snapshot.internal.active = true;
+
+			// seed a nonzero queued frame budget before mounting the trail
+			store.snapshot.internal.frames = 10;
+			const invalidateSpy = vi.spyOn(store.snapshot, 'invalidate');
+
+			comp.options.set({ length: 1, interval: 2, attenuation: () => 1 });
+			comp.target.set(target);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(store.snapshot.internal.frames).toBe(10);
+			expect(invalidateSpy).not.toHaveBeenCalled();
+
+			// advance 1 frame so vanilla Trail's interval counter becomes nonzero (1 % 2 === 1)
+			await advance(1);
+			const trail = comp.trailComp().trail();
+			if (!trail) throw new Error('Expected active trail');
+			const lineGeo = trail.trailData.geometry as THREE.BufferGeometry;
+			expect(lineGeo.getAttribute('position').count).toBe(20);
+
+			// once idle (frames === 0), visual rebuild syncs geometry immediately and schedules 1 demand frame
+			store.snapshot.internal.frames = 0;
+			invalidateSpy.mockClear();
+			comp.options.set({ length: 2, interval: 2, attenuation: () => 0.25 });
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(invalidateSpy).toHaveBeenCalledTimes(1);
+			expect(store.snapshot.internal.frames).toBe(1);
+			expect(lineGeo.getAttribute('position').count).toBe(40);
+			expect(lineGeo.getAttribute('width').getX(0)).toBeCloseTo(0.25);
+
+			// length -> 0 hides trail and schedules redraw on idle demand canvas
+			store.snapshot.internal.frames = 0;
+			invalidateSpy.mockClear();
+			comp.options.set({ length: 0, interval: 2 });
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			expect(invalidateSpy).toHaveBeenCalledTimes(1);
+			expect(store.snapshot.internal.frames).toBe(1);
+			expect(comp.trailComp().trail()?.visible).toBe(false);
+		} finally {
+			rafSpy.mockRestore();
+		}
 	});
 
 	it('disposes owned default MeshLineGeometry and MeshLineMaterial on destroy', () => {

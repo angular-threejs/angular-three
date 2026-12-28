@@ -18,24 +18,11 @@ import { mergeInputs } from 'ngxtension/inject-inputs';
 import * as THREE from 'three';
 import { Group } from 'three';
 
-/**
- * Event payload emitted by `NgtsSpriteAnimator` lifecycle outputs (`started`, `ended`, `loopEnded`, `frame`).
- */
 export interface NgtsSpriteAnimatorEvent {
-	/**
-	 * Active animation frame name, if configured.
-	 */
 	currentFrameName: string | undefined;
-	/**
-	 * Current zero-based frame index.
-	 */
 	currentFrame: number;
 }
 
-/**
- * Configuration options for the `NgtsSpriteAnimator` component.
- * Combines Three.js group element options with vanilla `SpriteAnimator` configuration.
- */
 export type NgtsSpriteAnimatorOptions = Partial<
 	Omit<NgtThreeElements['ngt-group'], 'attach' | 'dispose' | 'children'>
 > &
@@ -154,16 +141,15 @@ function disposeSpriteAnimator(instance: SpriteAnimatorType) {
  * @example
  * ```html
  * <ngts-sprite-animator
- *   #animator="spriteAnimator"
- *   textureImageURL="/assets/sprites/explosion.png"
- *   [options]="{ numberOfFrames: 8, fps: 16, loop: true }"
- *   (loopEnded)="onLoop($event)"
+ *     #animator
+ *     textureImageURL="/assets/sprites/explosion.png"
+ *     [options]="{ numberOfFrames: 8, fps: 16, loop: true }"
+ *     (loopEnd)="onLoop($event)"
  * />
  * ```
  */
 @Component({
 	selector: 'ngts-sprite-animator',
-	exportAs: 'spriteAnimator',
 	template: `
 		<ngt-group #group [parameters]="parameters()">
 			@if (animator(); as animator) {
@@ -177,44 +163,15 @@ function disposeSpriteAnimator(instance: SpriteAnimatorType) {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NgtsSpriteAnimator {
-	/**
-	 * URL of the sprite sheet texture image to load.
-	 */
 	textureImageURL = input.required<string>();
-
-	/**
-	 * Configuration options for sprite sheet playback, frame layout, and group transform properties.
-	 */
 	options = input(defaultSpriteAnimatorOptions, { transform: mergeInputs(defaultSpriteAnimatorOptions) });
 
-	/**
-	 * Emitted once the sprite texture (and optional JSON atlas) has loaded and initial frame UVs are ready.
-	 */
-	started = output<NgtsSpriteAnimatorEvent>();
-
-	/**
-	 * Emitted when a non-looping animation finishes its final frame.
-	 */
-	ended = output<NgtsSpriteAnimatorEvent>();
-
-	/**
-	 * Emitted each time a looping animation wraps around to its starting frame.
-	 */
-	loopEnded = output<NgtsSpriteAnimatorEvent>();
-
-	/**
-	 * Emitted on each render frame while the animation is actively playing.
-	 */
+	start = output<NgtsSpriteAnimatorEvent>();
+	end = output<NgtsSpriteAnimatorEvent>();
+	loopEnd = output<NgtsSpriteAnimatorEvent>();
 	frame = output<NgtsSpriteAnimatorEvent>();
-
-	/**
-	 * Emitted if loading the sprite sheet texture or JSON atlas rejects.
-	 */
 	loadError = output<unknown>();
 
-	/**
-	 * Reference to the outer Three.js `Group` element.
-	 */
 	groupRef = viewChild<ElementRef<THREE.Group>>('group');
 
 	protected parameters = omit(this.options, [
@@ -241,15 +198,11 @@ export class NgtsSpriteAnimator {
 	private store = injectStore();
 	private restartCount = signal(0);
 	private animatorSignal = signal<SpriteAnimatorType | null>(null);
-	private readySignal = signal(false);
+	private ready = signal(false);
 
-	/**
-	 * Read-only signal exposing the active vanilla `SpriteAnimator` instance, or `null` when disposed.
-	 */
 	readonly animator: Signal<SpriteAnimatorType | null> = this.animatorSignal.asReadonly();
 
 	private generation = 0;
-	private ready = false;
 	private hasEnded = false;
 	private playOnRestart = false;
 	private isPlayingImperatively = false;
@@ -289,8 +242,7 @@ export class NgtsSpriteAnimator {
 			const initialFrameName = resolveValidFrameName(untracked(this.frameName), config.animationNames);
 
 			const gen = ++this.generation;
-			this.ready = false;
-			this.readySignal.set(false);
+			this.ready.set(false);
 			this.hasEnded = false;
 			this.prevPlay = undefined;
 			this.prevPause = undefined;
@@ -319,8 +271,8 @@ export class NgtsSpriteAnimator {
 				pause: untracked(this.pauseOption),
 				onStart: (event: NgtsSpriteAnimatorEvent) => {
 					if (gen !== this.generation) return;
-					if (this.ready) {
-						this.started.emit(event);
+					if (this.ready()) {
+						this.start.emit(event);
 					} else {
 						pendingStart = event;
 					}
@@ -328,11 +280,11 @@ export class NgtsSpriteAnimator {
 				onEnd: (event: NgtsSpriteAnimatorEvent) => {
 					if (gen !== this.generation) return;
 					this.hasEnded = true;
-					this.ended.emit(event);
+					this.end.emit(event);
 				},
 				onLoopEnd: (event: NgtsSpriteAnimatorEvent) => {
 					if (gen !== this.generation) return;
-					this.loopEnded.emit(event);
+					this.loopEnd.emit(event);
 				},
 				onFrame: (event: NgtsSpriteAnimatorEvent) => {
 					if (gen !== this.generation) return;
@@ -348,13 +300,12 @@ export class NgtsSpriteAnimator {
 						disposeSpriteAnimator(instance);
 						return;
 					}
-					this.ready = true;
-					this.readySignal.set(true);
+					this.ready.set(true);
 					this.store.snapshot.invalidate();
 					if (pendingStart) {
 						const ev = pendingStart;
 						pendingStart = undefined;
-						this.started.emit(ev);
+						this.start.emit(ev);
 					}
 				},
 				(err) => {
@@ -362,16 +313,14 @@ export class NgtsSpriteAnimator {
 						disposeSpriteAnimator(instance);
 						return;
 					}
-					this.ready = false;
-					this.readySignal.set(false);
+					this.ready.set(false);
 					this.loadError.emit(err);
 				},
 			);
 
 			onCleanup(() => {
 				this.generation++;
-				this.ready = false;
-				this.readySignal.set(false);
+				this.ready.set(false);
 				disposeSpriteAnimator(instance);
 				if (untracked(this.animatorSignal) === instance) {
 					this.animatorSignal.set(null);
@@ -382,7 +331,7 @@ export class NgtsSpriteAnimator {
 		effect(() => {
 			const animator = this.animator();
 			const frameName = this.frameName();
-			if (!animator || !this.readySignal()) return;
+			if (!animator || !this.ready()) return;
 			const animationNames = untracked(this.initConfig).animationNames;
 			if (!isValidFrameNameUpdate(frameName, animationNames)) return;
 			animator.setFrameName(frameName);
@@ -430,19 +379,18 @@ export class NgtsSpriteAnimator {
 		});
 
 		beforeRender(() => {
-			if (!this.ready || this.hasEnded) return;
+			if (!this.ready() || this.hasEnded) return;
 			const animator = this.animator();
 			if (!animator) return;
 			try {
 				animator.update();
 			} catch (err) {
-				this.ready = false;
-				this.readySignal.set(false);
+				this.ready.set(false);
 				this.loadError.emit(err);
 				return;
 			}
 			if (
-				this.ready &&
+				this.ready() &&
 				!this.hasEnded &&
 				!this.isPausedState &&
 				this.store.snapshot.frameloop === 'demand' &&
@@ -455,10 +403,6 @@ export class NgtsSpriteAnimator {
 		});
 	}
 
-	/**
-	 * Starts or resumes sprite animation playback.
-	 * If a non-looping animation has already ended, recreates and restarts the animator cleanly.
-	 */
 	play(): void {
 		this.isPlayingImperatively = true;
 		this.isPausedState = false;
@@ -471,25 +415,16 @@ export class NgtsSpriteAnimator {
 		this.store.snapshot.invalidate();
 	}
 
-	/**
-	 * Pauses sprite animation playback at the current frame.
-	 */
 	pause(): void {
 		this.isPlayingImperatively = false;
 		this.isPausedState = true;
 		this.animator()?.pauseAnimation();
 	}
 
-	/**
-	 * Recreates and re-initializes the underlying `SpriteAnimator` instance from its starting frame.
-	 */
 	restart(): void {
 		this.restartCount.update((count) => count + 1);
 	}
 
-	/**
-	 * Switches the active animation frame name in-place without reloading textures.
-	 */
 	setFrameName(name: string): void {
 		const animator = this.animator();
 		if (!animator) return;

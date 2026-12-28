@@ -18,17 +18,10 @@ import { mergeInputs } from 'ngxtension/inject-inputs';
 import * as THREE from 'three';
 import { Group } from 'three';
 
-/**
- * Configuration options for the NgtsFisheye component.
- *
- * Combines Three.js group element properties with `@pmndrs/vanilla` `FisheyeProps`
- * and an optional `renderPriority` for the fisheye render pass.
- */
 export type NgtsFisheyeOptions = Partial<Omit<NgtThreeElements['ngt-group'], 'attach' | 'dispose' | 'children'>> &
 	FisheyeProps & {
 		/**
-		 * Render loop priority for the fisheye pass.
-		 * Clamped to at least `1` so the fisheye pass replaces Angular Three's default render pass.
+		 * Render loop priority for the fisheye pass (clamped to >= 1 so it replaces the default render pass).
 		 * @default 1
 		 */
 		renderPriority?: number;
@@ -52,10 +45,10 @@ const defaultFisheyeOptions: NgtsFisheyeOptions = {
  * @example
  * ```html
  * <ngts-fisheye [options]="{ zoom: 0.25, resolution: 512, segments: 64 }">
- *   <ngt-mesh>
- *     <ngt-box-geometry />
- *     <ngt-mesh-normal-material />
- *   </ngt-mesh>
+ *     <ngt-mesh>
+ *         <ngt-box-geometry />
+ *         <ngt-mesh-normal-material />
+ *     </ngt-mesh>
  * </ngts-fisheye>
  * ```
  */
@@ -70,17 +63,9 @@ const defaultFisheyeOptions: NgtsFisheyeOptions = {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NgtsFisheye {
-	/**
-	 * Configuration options for the fisheye lens and wrapper group.
-	 */
 	options = input(defaultFisheyeOptions, { transform: mergeInputs(defaultFisheyeOptions) });
-
-	/** Group parameters excluding fisheye-specific options. */
 	protected parameters = omit(this.options, ['resolution', 'segments', 'zoom', 'renderPriority']);
 
-	/**
-	 * Reference to the wrapper group element containing projected scene content.
-	 */
 	groupRef = viewChild<ElementRef<THREE.Group>>('group');
 
 	private store = injectStore();
@@ -93,10 +78,6 @@ export class NgtsFisheye {
 	private activeFisheye: Fisheye | null = null;
 	private disposedFisheyes = new WeakSet<Fisheye>();
 
-	/**
-	 * The underlying `@pmndrs/vanilla` `Fisheye` instance.
-	 * Recreated only when `segments` changes; previous instances are disposed automatically.
-	 */
 	readonly fisheye: Signal<Fisheye> = computed(() => {
 		const previous = this.activeFisheye;
 		const next = new Fisheye({

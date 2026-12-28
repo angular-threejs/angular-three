@@ -30,11 +30,11 @@ import { color, number, storyDecorators, storyObject } from '../setup-canvas';
 
 		<!-- Non-indexed geometry (IcosahedronGeometry is non-indexed by default) -->
 		<ngt-mesh #icosahedron [position]="[2.1, 0.3, 0]" [geometry]="nonIndexedGeometry">
-			<ngt-mesh-standard-material color="#ffd93d" [roughness]="0.4" [metalness]="0.1" [flatShading]="true" />
+			<ngt-mesh-standard-material color="#ffd93d" [roughness]="0.4" [metalness]="0.1" flatShading />
 			<ngts-outlines [options]="effectiveOptions()" />
 		</ngt-mesh>
 
-		<ngt-grid-helper *args="[12, 12, '#334155', '#1e293b']" [position]="[0, -1.8, 0]" />
+		<ngt-grid-helper *args="[12, 12, '#334155', '#1e293b']" [position.y]="-1.8" />
 	`,
 	imports: [NgtArgs, NgtsOutlines],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],

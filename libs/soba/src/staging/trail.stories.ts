@@ -30,7 +30,7 @@ import { color, number, storyDecorators, storyObject } from '../setup-canvas';
 			</ngt-mesh>
 		</ngts-trail>
 
-		<ngt-grid-helper *args="[12, 12, '#334155', '#1e293b']" [position]="[0, -2.5, 0]" />
+		<ngt-grid-helper *args="[12, 12, '#334155', '#1e293b']" [position.y]="-2.5" />
 	`,
 	imports: [NgtArgs, NgtsTrail],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -64,7 +64,7 @@ class DefaultTrailStory {
 			</ngt-mesh>
 		</ngts-trail>
 
-		<ngt-grid-helper *args="[14, 14, '#334155', '#1e293b']" [position]="[0, -2.8, 0]" />
+		<ngt-grid-helper *args="[14, 14, '#334155', '#1e293b']" [position.y]="-2.8" />
 	`,
 	imports: [NgtArgs, NgtsTrail],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],

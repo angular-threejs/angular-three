@@ -2,10 +2,6 @@ import { ChangeDetectionStrategy, Component, CUSTOM_ELEMENTS_SCHEMA, DestroyRef,
 import { NgtArgs, NgtAttachable, NgtThreeElements } from 'angular-three';
 import { MeshDiscardMaterial } from 'angular-three-soba/vanilla-exports';
 
-/**
- * Configuration options for the NgtsMeshDiscardMaterial component.
- * Extends Three.js shader material element properties, excluding attachment, disposal, and nested parameters.
- */
 export type NgtsMeshDiscardMaterialOptions = Partial<
 	Omit<NgtThreeElements['ngt-shader-material'], 'attach' | 'dispose' | 'parameters'>
 >;
@@ -21,14 +17,14 @@ export type NgtsMeshDiscardMaterialOptions = Partial<
  * ```html
  * <!-- Invisible hitbox mesh that still participates in raycasting -->
  * <ngt-mesh (click)="onHit($event)">
- *   <ngt-box-geometry />
- *   <ngts-mesh-discard-material />
+ *     <ngt-box-geometry />
+ *     <ngts-mesh-discard-material />
  * </ngt-mesh>
  *
  * <!-- With custom shader material options -->
  * <ngt-mesh>
- *   <ngt-sphere-geometry />
- *   <ngts-mesh-discard-material [options]="{ transparent: true }" />
+ *     <ngt-sphere-geometry />
+ *     <ngts-mesh-discard-material [options]="{ transparent: true }" />
  * </ngt-mesh>
  * ```
  */
@@ -44,20 +40,8 @@ export type NgtsMeshDiscardMaterialOptions = Partial<
 	imports: [NgtArgs],
 })
 export class NgtsMeshDiscardMaterial {
-	/**
-	 * How to attach the material to its parent object.
-	 * @default 'material'
-	 */
 	attach = input<NgtAttachable>('material');
-
-	/**
-	 * Configuration options forwarded to the underlying shader material.
-	 */
 	options = input<NgtsMeshDiscardMaterialOptions>({});
-
-	/**
-	 * The underlying MeshDiscardMaterial instance.
-	 */
 	readonly material = new MeshDiscardMaterial();
 
 	constructor() {

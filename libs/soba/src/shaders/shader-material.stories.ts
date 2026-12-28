@@ -76,7 +76,7 @@ declare global {
 
 @Component({
 	template: `
-		<ngt-mesh [rotation]="[-Math.PI / 3, 0, 0]">
+		<ngt-mesh [rotation.x]="-Math.PI / 3">
 			<ngt-plane-geometry *args="[6, 6, 96, 96]" />
 			<ngt-wave-gradient-material
 				#waveMaterial

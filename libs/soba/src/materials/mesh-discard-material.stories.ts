@@ -25,7 +25,7 @@ const INDICATOR_PALETTE = ['#38bdf8', '#f472b6', '#34d399', '#fbbf24', '#a78bfa'
 			<ngt-box-geometry *args="[2.2, 2.2, 2.2]" />
 			<ngt-mesh-basic-material
 				wireframe
-				[transparent]="true"
+				transparent
 				[opacity]="hovered() ? 0.85 : 0.35"
 				[color]="hovered() ? indicatorColor() : '#94a3b8'"
 			/>
@@ -49,7 +49,7 @@ const INDICATOR_PALETTE = ['#38bdf8', '#f472b6', '#34d399', '#fbbf24', '#a78bfa'
 			/>
 		</ngt-mesh>
 
-		<ngt-grid-helper *args="[10, 10, '#334155', '#1e293b']" [position]="[0, -1.8, 0]" />
+		<ngt-grid-helper *args="[10, 10, '#334155', '#1e293b']" [position.y]="-1.8" />
 	`,
 	imports: [NgtArgs, NgtsMeshDiscardMaterial],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],

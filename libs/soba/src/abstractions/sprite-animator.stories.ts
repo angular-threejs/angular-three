@@ -27,7 +27,7 @@ function createSpriteSheetDataUrl(frameCount = 8, frameSize = 64): string {
 		ctx.save();
 		ctx.translate(cx, cy);
 
-		// Soft outer aura (visibly affected by alphaTest)
+		// soft outer aura (visibly affected by alphaTest)
 		const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, frameSize * 0.46 * pulse);
 		glow.addColorStop(0, `hsla(${hue}, 100%, 75%, 0.95)`);
 		glow.addColorStop(0.55, `hsla(${(hue + 35) % 360}, 95%, 55%, 0.45)`);
@@ -37,7 +37,7 @@ function createSpriteSheetDataUrl(frameCount = 8, frameSize = 64): string {
 		ctx.arc(0, 0, frameSize * 0.46, 0, Math.PI * 2);
 		ctx.fill();
 
-		// Rotating geometric star petals
+		// rotating geometric star petals
 		ctx.save();
 		ctx.rotate(phase * 0.5);
 		const points = 6;
@@ -60,13 +60,13 @@ function createSpriteSheetDataUrl(frameCount = 8, frameSize = 64): string {
 		ctx.stroke();
 		ctx.restore();
 
-		// Directional marker notch to make flipX immediately visible
+		// directional marker notch to make flipX immediately visible
 		ctx.fillStyle = `hsl(${(hue + 140) % 360}, 100%, 65%)`;
 		ctx.beginPath();
 		ctx.arc(frameSize * 0.24, -frameSize * 0.16, 4.5, 0, Math.PI * 2);
 		ctx.fill();
 
-		// Bright pulsing inner orb
+		// bright pulsing inner orb
 		ctx.fillStyle = '#ffffff';
 		ctx.beginPath();
 		ctx.arc(0, 0, 5.5 + 2.5 * Math.cos(phase), 0, Math.PI * 2);
@@ -82,9 +82,9 @@ function createSpriteSheetDataUrl(frameCount = 8, frameSize = 64): string {
 	template: `
 		<ngts-sprite-animator [textureImageURL]="spriteUrl" [options]="animatorOptions()" />
 
-		<ngt-mesh [position]="[0, 0.01, 0]" [rotation]="[-Math.PI / 2, 0, 0]">
+		<ngt-mesh [position.y]="0.01" [rotation.x]="-Math.PI / 2">
 			<ngt-ring-geometry *args="[0.95, 1.15, 48]" />
-			<ngt-mesh-basic-material color="#38bdf8" [side]="DoubleSide" [transparent]="true" [opacity]="0.45" />
+			<ngt-mesh-basic-material color="#38bdf8" [side]="DoubleSide" transparent [opacity]="0.45" />
 		</ngt-mesh>
 
 		<ngt-grid-helper *args="[10, 10, '#334155', '#1e293b']" />

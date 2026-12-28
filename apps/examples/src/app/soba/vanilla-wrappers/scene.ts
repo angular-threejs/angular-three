@@ -111,7 +111,7 @@ function createEnergySpriteSheetDataUrl(): string {
 		const cy = frameSize / 2;
 		const pulse = 0.5 + 0.5 * Math.sin(phase);
 
-		// Outer plasma glow
+		// outer plasma glow
 		const haloRadius = 21 + pulse * 5;
 		const halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, haloRadius);
 		halo.addColorStop(0, 'rgba(255, 255, 255, 1)');
@@ -123,7 +123,7 @@ function createEnergySpriteSheetDataUrl(): string {
 		ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
 		ctx.fill();
 
-		// Rotating energy ring & petals
+		// rotating energy ring & petals
 		ctx.save();
 		ctx.translate(cx, cy);
 		ctx.rotate(phase * 0.5);
@@ -147,7 +147,7 @@ function createEnergySpriteSheetDataUrl(): string {
 			ctx.restore();
 		}
 
-		// Rotating inner diamond core
+		// rotating inner diamond core
 		ctx.rotate(-phase);
 		const coreRadius = 6.5 + (1 - pulse) * 2.5;
 		ctx.fillStyle = '#ffffff';
@@ -160,7 +160,7 @@ function createEnergySpriteSheetDataUrl(): string {
 		ctx.fill();
 		ctx.restore();
 
-		// Orbiting energy sparks
+		// orbiting energy sparks
 		for (let s = 0; s < 3; s++) {
 			const sparkAngle = phase + (s / 3) * Math.PI * 2;
 			const sx = cx + Math.cos(sparkAngle) * 23;
@@ -202,14 +202,14 @@ function createEnergySpriteSheetDataUrl(): string {
 			}"
 		/>
 
-		<!-- 2. Custom shaderMaterial undulating aurora backdrop disc -->
-		<ngt-mesh [position]="[0, -2.1, 0]" [rotation]="[-Math.PI / 2, 0, 0]">
+		<!-- 2. custom shaderMaterial undulating aurora backdrop disc -->
+		<ngt-mesh [position.y]="-2.1" [rotation.x]="-Math.PI / 2">
 			<ngt-plane-geometry *args="[15, 15, 72, 72]" />
-			<ngt-aurora-wave-material #auroraMaterial [transparent]="true" [depthWrite]="false" [side]="DoubleSide" />
+			<ngt-aurora-wave-material #auroraMaterial transparent [depthWrite]="false" [side]="DoubleSide" />
 		</ngt-mesh>
 
-		<!-- 3. Centerpiece rotating torus knot with NgtsOutlines -->
-		<ngt-mesh #centerpiece [position]="[0, 0.25, 0]">
+		<!-- 3. centerpiece rotating torus knot with NgtsOutlines -->
+		<ngt-mesh #centerpiece [position.y]="0.25">
 			<ngt-torus-knot-geometry *args="[1.0, 0.32, 160, 28]" />
 			<ngt-mesh-standard-material
 				color="#1e293b"
@@ -222,7 +222,7 @@ function createEnergySpriteSheetDataUrl(): string {
 		</ngt-mesh>
 
 		<!-- 4. NgtsTrail luminous comet sweeping a Lissajous orbit -->
-		<ngt-group #cometRig [position]="[0, 0.25, 0]">
+		<ngt-group #cometRig [position.y]="0.25">
 			<ngts-trail [options]="trailOptions()">
 				<ngt-mesh #comet>
 					<ngt-sphere-geometry *args="[0.16, 20, 20]" />
@@ -236,7 +236,7 @@ function createEnergySpriteSheetDataUrl(): string {
 			<ngts-sprite-animator
 				[textureImageURL]="spriteSheetUrl"
 				[options]="spriteOptions()"
-				(started)="onSpriteFrame($event)"
+				(start)="onSpriteFrame($event)"
 				(frame)="onSpriteFrame($event)"
 			/>
 		</ngt-group>
@@ -251,9 +251,9 @@ function createEnergySpriteSheetDataUrl(): string {
 			<ngt-mesh [raycast]="noRaycast">
 				<ngt-box-geometry *args="[1.28, 1.28, 1.28]" />
 				<ngt-mesh-basic-material
-					[wireframe]="true"
+					wireframe
 					[color]="hitboxHovered() ? '#fbbf24' : '#38bdf8'"
-					[transparent]="true"
+					transparent
 					[opacity]="hitboxHovered() ? 0.95 : 0.65"
 				/>
 			</ngt-mesh>

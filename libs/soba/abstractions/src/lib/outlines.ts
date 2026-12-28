@@ -18,16 +18,8 @@ import { Outlines, type OutlinesProps, type OutlinesType } from 'angular-three-s
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import * as THREE from 'three';
 
-/**
- * Configuration options for the NgtsOutlines component.
- * Combines Three.js group element properties with outline shader options.
- */
 export type NgtsOutlinesOptions = Partial<Omit<NgtThreeElements['ngt-group'], 'attach' | 'dispose' | 'children'>> &
 	Omit<OutlinesProps, 'gl' | 'color'> & {
-		/**
-		 * Outline color. Accepts any Three.js color representation (hex, CSS string, or `THREE.Color`).
-		 * @default 'black'
-		 */
 		color?: THREE.ColorRepresentation;
 	};
 
@@ -55,9 +47,9 @@ const defaultOutlinesOptions: NgtsOutlinesOptions = {
  * @example
  * ```html
  * <ngt-mesh>
- *   <ngt-box-geometry />
- *   <ngt-mesh-standard-material color="orange" />
- *   <ngts-outlines [options]="{ color: '#00ffff', thickness: 0.05 }" />
+ *     <ngt-box-geometry />
+ *     <ngt-mesh-standard-material color="orange" />
+ *     <ngts-outlines [options]="{ color: '#00ffff', thickness: 0.05 }" />
  * </ngt-mesh>
  * ```
  */
@@ -72,9 +64,6 @@ const defaultOutlinesOptions: NgtsOutlinesOptions = {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NgtsOutlines {
-	/**
-	 * Configuration options for the outline appearance, crease angle, and underlying group transform.
-	 */
 	options = input(defaultOutlinesOptions, { transform: mergeInputs(defaultOutlinesOptions) });
 	protected parameters = omit(this.options, [
 		'color',
@@ -100,9 +89,6 @@ export class NgtsOutlines {
 	private thickness = pick(this.options, 'thickness');
 	private angle = pick(this.options, 'angle');
 
-	/**
-	 * Reference to the Three.js `Group` containing the generated outline mesh.
-	 */
 	groupRef = viewChild<ElementRef<THREE.Group>>('group');
 
 	private store = injectStore();
@@ -112,9 +98,6 @@ export class NgtsOutlines {
 	private lastParentGeometry: THREE.BufferGeometry | undefined;
 	private geometryVersion = signal(0);
 
-	/**
-	 * The underlying vanilla `Outlines` controller bound to the active WebGLRenderer.
-	 */
 	readonly outlines: Signal<OutlinesType> = computed(() => Outlines({ gl: this.store.gl() }));
 
 	constructor() {
@@ -134,7 +117,7 @@ export class NgtsOutlines {
 				return;
 			}
 
-			// Track late-attached child geometries (<ngt-box-geometry />) and direct [geometry] replacements.
+			// track late-attached child geometries (<ngt-box-geometry />) and direct [geometry] replacements.
 			const parentState = getInstanceState(parent);
 			parentState?.nonObjects();
 			parentState?.hierarchyStore.geometryStamp();
@@ -151,7 +134,7 @@ export class NgtsOutlines {
 			let clonedGeometry: THREE.BufferGeometry | undefined;
 
 			try {
-				// Update internal closure shapeProps.angle safely while group.parent is null so updateProps() does not trigger an unguarded updateMesh().
+				// update internal closure shapeProps.angle safely while group.parent is null so updateProps() does not trigger an unguarded updateMesh().
 				group.parent = null;
 				outlines.updateProps({ angle });
 
@@ -253,7 +236,7 @@ export class NgtsOutlines {
 		});
 
 		this.destroyRef.onDestroy(() => {
-			this.disposeOutlinesGroup(untracked(this.outlines).group);
+			this.disposeOutlinesGroup(this.outlines().group);
 		});
 	}
 
@@ -279,7 +262,7 @@ export class NgtsOutlines {
 			if (!this.generatedMeshes.has(child)) continue;
 
 			if (child instanceof THREE.InstancedMesh) {
-				// Detach shared instanceMatrix before disposing so parent's GPU buffer is never disposed.
+				// detach shared instanceMatrix before disposing so parent's GPU buffer is never disposed.
 				child.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(0), 16);
 			}
 

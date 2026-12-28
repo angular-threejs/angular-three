@@ -2,15 +2,10 @@ import { Component, CUSTOM_ELEMENTS_SCHEMA, signal, viewChild } from '@angular/c
 import { TestBed } from '@angular/core/testing';
 import { extend, NgtComputeFunction, NgtDomEvent } from 'angular-three';
 import { NgtTestBed } from 'angular-three/testing';
-import { createRequire } from 'node:module';
 import * as THREE from 'three';
 import { BoxGeometry, Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { NgtsFisheye, NgtsFisheyeOptions } from './fisheye';
-
-vi.mock('angular-three-soba/vanilla-exports', () =>
-	createRequire(import.meta.url)('@pmndrs/vanilla/core/Fisheye.cjs.js'),
-);
 
 @Component({
 	template: `
@@ -170,7 +165,7 @@ describe(NgtsFisheye.name, () => {
 		const component = requireDefined(instance.fisheye(), 'NgtsFisheye');
 		const fisheye = component.fisheye();
 
-		// Shrink sphere so corners miss while center hits
+		// shrink sphere so corners miss while center hits
 		instance.options.set({ zoom: -0.5 });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -181,7 +176,7 @@ describe(NgtsFisheye.name, () => {
 		const compute = requireDefined(store.snapshot.events.compute, 'events.compute');
 		const raycastSpy = vi.spyOn(fisheye, 'computeRaycastRayDirection');
 
-		// Center click -> hits fisheye sphere
+		// center click -> hits fisheye sphere
 		const centerEvent = { offsetX: 500, offsetY: 500 } as NgtDomEvent;
 		compute(centerEvent, store, null);
 
@@ -195,7 +190,7 @@ describe(NgtsFisheye.name, () => {
 		expect(store.snapshot.raycaster.ray.origin.z).toBeCloseTo(5);
 		expect(store.snapshot.raycaster.ray.direction.length()).toBeCloseTo(1);
 
-		// Corner click -> misses fisheye sphere (radius ~3.54, corner distance ~7.07)
+		// corner click -> misses fisheye sphere (radius ~3.54, corner distance ~7.07)
 		raycastSpy.mockClear();
 		const cornerEvent = { offsetX: 0, offsetY: 0 } as NgtDomEvent;
 		compute(cornerEvent, store, null);
@@ -220,7 +215,7 @@ describe(NgtsFisheye.name, () => {
 		compute(offCenterEvent, store, null);
 		const beforeDir = store.snapshot.raycaster.ray.direction.clone();
 
-		// Stub cubeCamera.update (mock WebGL context lacks cube render target drawBuffers),
+		// stub cubeCamera.update (mock WebGL context lacks cube render target drawBuffers),
 		// letting fisheye.render run gl.render(sphereMesh, orthoCamera) normally.
 		vi.spyOn(fisheye.cubeCamera, 'update').mockImplementation(() => undefined);
 		fisheye.render(store.snapshot.gl, scene, store.snapshot.camera);
@@ -282,7 +277,7 @@ describe(NgtsFisheye.name, () => {
 		});
 		const instance = getInstance<SceneGraph>(sceneGraphComponentRef);
 
-		// Unmount initial fisheye so we can install a prior compute function cleanly
+		// unmount initial fisheye so we can install a prior compute function cleanly
 		instance.mounted.set(false);
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -296,7 +291,7 @@ describe(NgtsFisheye.name, () => {
 
 		store.update((prev) => ({ events: { ...prev.events, compute: oldCompute } }));
 
-		// Mount fisheye with oldCompute installed
+		// mount fisheye with oldCompute installed
 		instance.mounted.set(true);
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -307,13 +302,13 @@ describe(NgtsFisheye.name, () => {
 		const fisheye = requireDefined(instance.fisheye(), 'NgtsFisheye').fisheye();
 		const raycastSpy = vi.spyOn(fisheye, 'computeRaycastRayDirection');
 
-		// 1. When oldCompute keeps raycaster.camera, fisheyeCompute runs after it
+		// 1. when oldCompute keeps raycaster.camera, fisheyeCompute runs after it
 		fisheyeCompute({ offsetX: 500, offsetY: 500 } as NgtDomEvent, store, null);
 		expect(oldCompute).toHaveBeenCalledTimes(1);
 		expect(raycastSpy).toHaveBeenCalledTimes(1);
 		expect(store.snapshot.raycaster.camera).toBe(store.snapshot.camera);
 
-		// 2. When oldCompute clears raycaster.camera, fisheyeCompute returns early
+		// 2. when oldCompute clears raycaster.camera, fisheyeCompute returns early
 		skipRay = true;
 		raycastSpy.mockClear();
 		fisheyeCompute({ offsetX: 500, offsetY: 500 } as NgtDomEvent, store, null);
@@ -321,13 +316,13 @@ describe(NgtsFisheye.name, () => {
 		expect(raycastSpy).not.toHaveBeenCalled();
 		expect(store.snapshot.raycaster.camera).toBeUndefined();
 
-		// 3. Unmounting while fisheyeCompute is still active restores oldCompute
+		// 3. unmounting while fisheyeCompute is still active restores oldCompute
 		instance.mounted.set(false);
 		fixture.detectChanges();
 		TestBed.flushEffects();
 		expect(store.snapshot.events.compute).toBe(oldCompute);
 
-		// 4. Mount again, install a newer compute function, then unmount -> must NOT clobber newerCompute
+		// 4. mount again, install a newer compute function, then unmount -> must NOT clobber newerCompute
 		instance.mounted.set(true);
 		fixture.detectChanges();
 		TestBed.flushEffects();

@@ -2,15 +2,9 @@ import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, signal, viewChild } from
 import { TestBed } from '@angular/core/testing';
 import { extend, NgtArgs } from 'angular-three';
 import { NgtTestBed } from 'angular-three/testing';
-import { createRequire } from 'node:module';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NgtsOutlines, type NgtsOutlinesOptions } from './outlines';
-
-// Use the real Outlines implementation without loading unrelated browser-only exports.
-vi.mock('angular-three-soba/vanilla-exports', () =>
-	createRequire(import.meta.url)('@pmndrs/vanilla/core/Outlines.cjs.js'),
-);
 
 type OutlinesShaderMaterial = THREE.ShaderMaterial & {
 	size: THREE.Vector2;
@@ -58,7 +52,7 @@ describe(NgtsOutlines.name, () => {
 		const instance = getInstance<LateGeometryScene>(sceneGraphComponentRef);
 		const outlinesGroup = instance.outlines().outlines().group;
 
-		// Before geometry is attached, the parent mesh has an empty BufferGeometry or no geometry children;
+		// before geometry is attached, the parent mesh has an empty BufferGeometry or no geometry children;
 		// once <ngt-box-geometry /> attaches reactively, the outline regenerates from the new BoxGeometry.
 		const initialChild = outlinesGroup.children[0] as THREE.Mesh | undefined;
 		const initialVertexCount = initialChild?.geometry.getAttribute('position')?.count ?? 0;
@@ -153,7 +147,7 @@ describe(NgtsOutlines.name, () => {
 		const outlineMesh = outlinesGroup.children[0] as THREE.Mesh;
 		expect(outlineMesh.geometry).toBe(parentGeometry);
 
-		// Rebuild to creased angle and back to 0
+		// rebuild to creased angle and back to 0
 		instance.options.set({ angle: Math.PI });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -369,7 +363,7 @@ describe(NgtsOutlines.name, () => {
 		const parentMatrixDisposeSpy = vi.spyOn(parentInstanced.instanceMatrix, 'dispose');
 		const outlineDisposeSpy = vi.spyOn(outlineInstanced, 'dispose');
 
-		// Regenerate with a new angle
+		// regenerate with a new angle
 		instance.options.set({ angle: 0 });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -445,7 +439,7 @@ describe(NgtsOutlines.name, () => {
 		const outlinesGroup = instance.outlines().outlines().group;
 		const originalInstanceMatrix = projectedInstanced.instanceMatrix;
 
-		// Projected children attach to the parent mesh rather than Outlines' internal group.
+		// projected children attach to the parent mesh rather than Outlines' internal group.
 		expect(projectedMesh.parent).toBe(parentMesh);
 		expect(projectedInstanced.parent).toBe(parentMesh);
 		expect(outlinesGroup.children.length).toBe(1);
@@ -454,7 +448,7 @@ describe(NgtsOutlines.name, () => {
 		const userInstMatDisposeSpy = vi.spyOn(userInstancedMaterial, 'dispose');
 		const userInstMatrixDisposeSpy = vi.spyOn(originalInstanceMatrix, 'dispose');
 
-		// Change angle multiple times so Outlines regenerates and calls group.clear() internally.
+		// change angle multiple times so Outlines regenerates and calls group.clear() internally.
 		instance.options.set({ angle: 0.5 });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -472,7 +466,7 @@ describe(NgtsOutlines.name, () => {
 		expect(userInstMatDisposeSpy).not.toHaveBeenCalled();
 		expect(userInstMatrixDisposeSpy).not.toHaveBeenCalled();
 
-		// Also verify unrelated children on outlinesGroup are never disposed or removed by disposeOutlinesGroup.
+		// also verify unrelated children on outlinesGroup are never disposed or removed by disposeOutlinesGroup.
 		const extraChildMat = new THREE.MeshBasicMaterial();
 		const extraChild = new THREE.Mesh(userMeshGeometry, extraChildMat);
 		const extraMatDisposeSpy = vi.spyOn(extraChildMat, 'dispose');
@@ -670,7 +664,7 @@ describe(NgtsOutlines.name, () => {
 		const outlinesGroup = instance.outlines().outlines().group;
 		const outlineInstanced = outlinesGroup.children[0] as THREE.InstancedMesh;
 
-		// Position instance 0 offscreen and instance 1 at origin, then cache bounds at count = 1.
+		// position instance 0 offscreen and instance 1 at origin, then cache bounds at count = 1.
 		parentInstanced.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1000, 0, 0));
 		parentInstanced.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0, 0, 0));
 		parentInstanced.instanceMatrix.needsUpdate = true;
@@ -683,7 +677,7 @@ describe(NgtsOutlines.name, () => {
 		expect(outlineInstanced.boundingSphere).not.toBeNull();
 		expect(outlineInstanced.boundingBox).not.toBeNull();
 
-		// Increasing count clears stale cached bounds and syncs frustumCulled.
+		// increasing count clears stale cached bounds and syncs frustumCulled.
 		parentInstanced.frustumCulled = false;
 		parentInstanced.count = 2;
 		await advance(1);

@@ -2,15 +2,10 @@ import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, signal, viewChild } from
 import { TestBed } from '@angular/core/testing';
 import { extend } from 'angular-three';
 import { NgtTestBed } from 'angular-three/testing';
-import { createRequire } from 'node:module';
 import * as THREE from 'three';
 import { BoxGeometry, Mesh } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { NgtsMeshDiscardMaterial, NgtsMeshDiscardMaterialOptions } from './mesh-discard-material';
-
-vi.mock('angular-three-soba/vanilla-exports', () =>
-	createRequire(import.meta.url)('@pmndrs/vanilla/materials/MeshDiscardMaterial.cjs.js'),
-);
 
 @Component({
 	template: `

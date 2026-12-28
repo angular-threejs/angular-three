@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import * as THREE from 'three';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
@@ -9,11 +8,6 @@ import {
 	NgtsShaderMaterialUniforms,
 	shaderMaterial,
 } from './shader-material';
-
-// Use the real shaderMaterial implementation without loading unrelated browser-only exports.
-vi.mock('angular-three-soba/vanilla-exports', () =>
-	createRequire(import.meta.url)('@pmndrs/vanilla/core/shaderMaterial.cjs.js'),
-);
 
 const vertexShader = /* glsl */ `
 	void main() {

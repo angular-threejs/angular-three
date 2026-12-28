@@ -1,14 +1,9 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgtTestBed } from 'angular-three/testing';
-import { createRequire } from 'node:module';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { NgtsStars, NgtsStarsOptions } from './stars';
-
-vi.mock('angular-three-soba/vanilla-exports', () =>
-	createRequire(import.meta.url)('@pmndrs/vanilla/core/Stars.cjs.js'),
-);
 
 @Component({
 	template: `

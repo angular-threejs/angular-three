@@ -15,19 +15,11 @@ import { Stars, type StarsProps } from 'angular-three-soba/vanilla-exports';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import * as THREE from 'three';
 
-/**
- * Configuration options for the NgtsStars component.
- * Combines Three.js points element options with starfield-specific properties.
- */
 export type NgtsStarsOptions = Partial<
 	Omit<NgtThreeElements['ngt-points'], 'geometry' | 'material' | 'attach' | 'dispose' | 'children'>
 > &
 	StarsProps;
 
-/**
- * Default options for the starfield effect.
- * @default { radius: 100, depth: 50, count: 5000, factor: 4, saturation: 0, fade: false, speed: 1 }
- */
 const defaultStarsOptions: NgtsStarsOptions = {
 	radius: 100,
 	depth: 50,
@@ -51,15 +43,15 @@ const defaultStarsOptions: NgtsStarsOptions = {
  * @example
  * ```html
  * <ngts-stars
- *   [options]="{
- *     radius: 100,
- *     depth: 50,
- *     count: 5000,
- *     factor: 4,
- *     saturation: 0,
- *     fade: true,
- *     speed: 1
- *   }"
+ *     [options]="{
+ *         radius: 100,
+ *         depth: 50,
+ *         count: 5000,
+ *         factor: 4,
+ *         saturation: 0,
+ *         fade: true,
+ *         speed: 1
+ *     }"
  * />
  * ```
  */
@@ -75,7 +67,6 @@ const defaultStarsOptions: NgtsStarsOptions = {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NgtsStars {
-	/** Configuration options for the starfield effect. */
 	options = input(defaultStarsOptions, { transform: mergeInputs(defaultStarsOptions) });
 	protected parameters = omit(this.options, ['radius', 'depth', 'count', 'factor', 'saturation', 'fade', 'speed']);
 
@@ -86,10 +77,6 @@ export class NgtsStars {
 	private currentStars: Stars | null = null;
 	private disposedStars = new WeakSet<Stars>();
 
-	/**
-	 * The underlying `Stars` instance containing the starfield `BufferGeometry` and `ShaderMaterial`.
-	 * Recreated only when structural geometry options change.
-	 */
 	readonly stars: Signal<Stars> = computed(() => {
 		const { radius, depth, count, factor, saturation } = this.structuralOptions();
 

@@ -1,15 +1,9 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgtTestBed } from 'angular-three/testing';
-import { createRequire } from 'node:module';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NgtsSpriteAnimator, type NgtsSpriteAnimatorEvent, type NgtsSpriteAnimatorOptions } from './sprite-animator';
-
-// Use the real SpriteAnimator implementation without loading unrelated browser-only exports.
-vi.mock('angular-three-soba/vanilla-exports', () =>
-	createRequire(import.meta.url)('@pmndrs/vanilla/core/SpriteAnimator.cjs.js'),
-);
 
 interface Deferred<T> {
 	promise: Promise<T>;
@@ -61,7 +55,7 @@ describe(NgtsSpriteAnimator.name, () => {
 					textureImageURL="/sprites/hero.png"
 					[options]="{ numberOfFrames: 4, fps: 10, loop: true }"
 					(frame)="frames.push($event)"
-					(started)="starts.push($event)"
+					(start)="starts.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -109,9 +103,9 @@ describe(NgtsSpriteAnimator.name, () => {
 				<ngts-sprite-animator
 					[textureImageURL]="url()"
 					[options]="{ numberOfFrames: 4, fps: 10, loop: true }"
-					(started)="starts.push($event)"
+					(start)="starts.push($event)"
 					(frame)="frames.push($event)"
-					(ended)="ends.push($event)"
+					(end)="ends.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -128,14 +122,14 @@ describe(NgtsSpriteAnimator.name, () => {
 
 		expect(loadAsyncSpy).toHaveBeenCalledTimes(1);
 
-		// Change URL before first load resolves
+		// change URL before first load resolves
 		instance.url.set('/sprites/second.png');
 		fixture.detectChanges();
 		TestBed.flushEffects();
 
 		expect(loadAsyncSpy).toHaveBeenCalledTimes(2);
 
-		// Resolve stale first load
+		// resolve stale first load
 		const staleTexture = createMockTexture();
 		const staleDisposeSpy = vi.spyOn(staleTexture, 'dispose');
 		firstLoad.resolve(staleTexture);
@@ -146,7 +140,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		expect(instance.ends.length).toBe(0);
 		expect(staleDisposeSpy).toHaveBeenCalledTimes(1);
 
-		// Resolve current second load
+		// resolve current second load
 		const activeTexture = createMockTexture();
 		secondLoad.resolve(activeTexture);
 		await flushMicrotasks();
@@ -165,9 +159,9 @@ describe(NgtsSpriteAnimator.name, () => {
 				<ngts-sprite-animator
 					textureImageURL="/sprites/late.png"
 					[options]="{ numberOfFrames: 4 }"
-					(started)="starts.push($event)"
+					(start)="starts.push($event)"
 					(frame)="frames.push($event)"
-					(ended)="ends.push($event)"
+					(end)="ends.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -194,7 +188,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		expect(lateDisposeSpy).toHaveBeenCalledTimes(1);
 	});
 
-	it('emits started, frame, and loopEnded for a looping strip and ended for a non-looping strip', async () => {
+	it('emits start, frame, and loopEnd for a looping strip and end for a non-looping strip', async () => {
 		let now = 1000;
 		vi.spyOn(window.performance, 'now').mockImplementation(() => now);
 		vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => createMockTexture(256, 64));
@@ -204,10 +198,10 @@ describe(NgtsSpriteAnimator.name, () => {
 				<ngts-sprite-animator
 					textureImageURL="/sprites/strip.png"
 					[options]="options()"
-					(started)="starts.push($event)"
+					(start)="starts.push($event)"
 					(frame)="frames.push($event)"
-					(loopEnded)="loopEnds.push($event)"
-					(ended)="ends.push($event)"
+					(loopEnd)="loopEnds.push($event)"
+					(end)="ends.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -237,7 +231,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		expect(instance.loopEnds).toEqual([{ currentFrameName: undefined, currentFrame: 0 }]);
 		expect(instance.ends.length).toBe(0);
 
-		// Switch to non-looping strip
+		// switch to non-looping strip
 		instance.starts = [];
 		instance.frames = [];
 		instance.loopEnds = [];
@@ -273,11 +267,11 @@ describe(NgtsSpriteAnimator.name, () => {
 		@Component({
 			template: `
 				<ngts-sprite-animator
-					#anim="spriteAnimator"
+					#anim
 					textureImageURL="/sprites/once.png"
 					[options]="{ numberOfFrames: 2, fps: 10, loop: false }"
-					(started)="starts.push($event)"
-					(ended)="ends.push($event)"
+					(start)="starts.push($event)"
+					(end)="ends.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -295,14 +289,14 @@ describe(NgtsSpriteAnimator.name, () => {
 		const firstAnimator = instance.animator().animator();
 		expect(instance.starts.length).toBe(1);
 
-		// Advance until ended (2 frames => 3 ticks)
+		// advance until ended (2 frames => 3 ticks)
 		for (let i = 0; i < 3; i++) {
 			now += 110;
 			await advance(1, 0.11);
 		}
 		expect(instance.ends.length).toBe(1);
 
-		// Calling play() after ended should recreate and restart
+		// calling play() after ended should recreate and restart
 		instance.animator().play();
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -318,7 +312,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		}
 		expect(instance.ends.length).toBe(2);
 
-		// Calling restart() after ended should also recreate and restart
+		// calling restart() after ended should also recreate and restart
 		instance.animator().restart();
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -347,7 +341,7 @@ describe(NgtsSpriteAnimator.name, () => {
 					textureImageURL="/sprites/missing.png"
 					[options]="{ numberOfFrames: 4 }"
 					(loadError)="errors.push($event)"
-					(started)="starts.push($event)"
+					(start)="starts.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -471,7 +465,7 @@ describe(NgtsSpriteAnimator.name, () => {
 				<ngts-sprite-animator
 					textureImageURL="/sprites/atlas.png"
 					[options]="options()"
-					(started)="starts.push($event)"
+					(start)="starts.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -546,7 +540,7 @@ describe(NgtsSpriteAnimator.name, () => {
 				<ngts-sprite-animator
 					textureImageURL="/sprites/atlas.png"
 					[options]="options()"
-					(started)="starts.push($event)"
+					(start)="starts.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -573,7 +567,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		if (!activeAnimator) throw new Error('Expected active animator');
 		const setFrameNameSpy = vi.spyOn(activeAnimator as unknown as SpyableSpriteAnimator, 'setFrameName');
 
-		// Reactive empty string and unknown frameName should be ignored
+		// reactive empty string and unknown frameName should be ignored
 		instance.options.set({
 			textureDataURL: '/sprites/atlas.json',
 			animationNames: ['idle', 'run'],
@@ -596,7 +590,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		expect(setFrameNameSpy).not.toHaveBeenCalled();
 		await expect(advance(2)).resolves.toBeUndefined();
 
-		// Imperative empty string and unknown frameName should also be ignored
+		// imperative empty string and unknown frameName should also be ignored
 		instance.animator().setFrameName('');
 		instance.animator().setFrameName('does-not-exist');
 		expect(setFrameNameSpy).not.toHaveBeenCalled();
@@ -633,7 +627,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		const initialAnimator = instance.animator().animator();
 		expect(initialAnimator).not.toBeNull();
 
-		// Playing initially via autoPlay
+		// playing initially via autoPlay
 		now += 110;
 		await advance(1, 0.11);
 		expect(instance.frames.length).toBe(1);
@@ -702,13 +696,13 @@ describe(NgtsSpriteAnimator.name, () => {
 		const instance = getInstance<UndefinedDefaultsScene>(sceneGraphComponentRef);
 		await flushMicrotasks();
 
-		// At 30fps (fpsInterval = 33.33ms), 20ms emits a frame at index 0 (proving autoPlay: true) without stepping yet.
+		// at 30fps (fpsInterval = 33.33ms), 20ms emits a frame at index 0 (proving autoPlay: true) without stepping yet.
 		now += 20;
 		await advance(1, 0.02);
 		expect(instance.frames.length).toBe(1);
 		expect(instance.frames[0].currentFrame).toBe(0);
 
-		// Another 20ms (total 40ms > 33.33ms) steps to frame 1 (proving default fps: 30).
+		// another 20ms (total 40ms > 33.33ms) steps to frame 1 (proving default fps: 30).
 		now += 20;
 		await advance(1, 0.02);
 		expect(instance.frames.length).toBe(2);
@@ -777,7 +771,7 @@ describe(NgtsSpriteAnimator.name, () => {
 				<ngts-sprite-animator
 					textureImageURL="/sprites/atlas.png"
 					[options]="options()"
-					(started)="starts.push($event)"
+					(start)="starts.push($event)"
 					(loadError)="errors.push($event)"
 				/>
 			`,
@@ -797,12 +791,12 @@ describe(NgtsSpriteAnimator.name, () => {
 		const instance = getInstance<EmptyAndMissingSequenceScene>(sceneGraphComponentRef);
 		await flushMicrotasks();
 
-		// Initial fallback skips '' and picks 'idle'
+		// initial fallback skips '' and picks 'idle'
 		expect(instance.starts).toEqual([{ currentFrameName: 'idle', currentFrame: 0 }]);
 		await expect(advance(1, 0.11)).resolves.toBeUndefined();
 		expect(instance.errors.length).toBe(0);
 
-		// Switching to 'gone' (0 matching frames in atlas) emits loadError instead of crashing beforeRender
+		// switching to 'gone' (0 matching frames in atlas) emits loadError instead of crashing beforeRender
 		instance.options.set({
 			textureDataURL: '/sprites/atlas.json',
 			animationNames: ['', 'idle', 'gone'],
@@ -815,7 +809,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		await expect(advance(1, 0.11)).resolves.toBeUndefined();
 		expect(instance.errors.length).toBe(1);
 
-		// Subsequent frames stay stopped without emitting additional errors or throwing
+		// subsequent frames stay stopped without emitting additional errors or throwing
 		await expect(advance(2, 0.11)).resolves.toBeUndefined();
 		expect(instance.errors.length).toBe(1);
 
@@ -830,7 +824,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		@Component({
 			template: `
 				<ngts-sprite-animator
-					#anim="spriteAnimator"
+					#anim
 					textureImageURL="/sprites/imperative.png"
 					[options]="options()"
 					(frame)="frames.push($event)"
@@ -851,18 +845,18 @@ describe(NgtsSpriteAnimator.name, () => {
 		const initialAnimator = instance.animator().animator();
 		expect(initialAnimator).not.toBeNull();
 
-		// Does not play initially because autoPlay is false
+		// does not play initially because autoPlay is false
 		now += 110;
 		await advance(1, 0.11);
 		expect(instance.frames.length).toBe(0);
 
-		// Start imperatively via play()
+		// start imperatively via play()
 		instance.animator().play();
 		now += 110;
 		await advance(1, 0.11);
 		expect(instance.frames.length).toBe(1);
 
-		// Reactive pause: true pauses playback without recreating animator
+		// reactive pause: true pauses playback without recreating animator
 		instance.options.set({ numberOfFrames: 4, fps: 10, loop: true, autoPlay: false, pause: true });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -872,7 +866,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		await advance(2, 0.11);
 		expect(instance.frames.length).toBe(1);
 
-		// Reactive pause: false resumes imperative playback without recreating animator
+		// reactive pause: false resumes imperative playback without recreating animator
 		instance.options.set({ numberOfFrames: 4, fps: 10, loop: true, autoPlay: false, pause: false });
 		fixture.detectChanges();
 		TestBed.flushEffects();
@@ -893,10 +887,10 @@ describe(NgtsSpriteAnimator.name, () => {
 		@Component({
 			template: `
 				<ngts-sprite-animator
-					#anim="spriteAnimator"
+					#anim
 					textureImageURL="/sprites/demand-loop.png"
 					[options]="{ numberOfFrames: 2, fps: 10, loop: false }"
-					(ended)="ends.push($event)"
+					(end)="ends.push($event)"
 				/>
 			`,
 			imports: [NgtsSpriteAnimator],
@@ -914,19 +908,19 @@ describe(NgtsSpriteAnimator.name, () => {
 
 		invalidateSpy.mockClear();
 
-		// Active frame during playback calls invalidate()
+		// active frame during playback calls invalidate()
 		now += 110;
 		await advance(1, 0.11);
 		expect(invalidateSpy).toHaveBeenCalledTimes(1);
 
-		// Paused frames do not call invalidate()
+		// paused frames do not call invalidate()
 		instance.animator().pause();
 		invalidateSpy.mockClear();
 		now += 110;
 		await advance(2, 0.11);
 		expect(invalidateSpy).not.toHaveBeenCalled();
 
-		// Resuming calls invalidate() while active, then stops once ended
+		// resuming calls invalidate() while active, then stops once ended
 		instance.animator().play();
 		invalidateSpy.mockClear();
 
@@ -935,7 +929,7 @@ describe(NgtsSpriteAnimator.name, () => {
 		expect(instance.ends.length).toBe(0);
 		expect(invalidateSpy).toHaveBeenCalledTimes(1);
 
-		// Final tick triggers onEnd -> no further invalidate()
+		// final tick triggers onEnd -> no further invalidate()
 		invalidateSpy.mockClear();
 		now += 110;
 		await advance(1, 0.11);
