@@ -1,3 +1,17 @@
+## 5.5.1 (2026-12-29)
+
+### 🩹 Fixes
+
+- **postprocessing:** sync renderer DPR and size before composer resize ([#118](https://github.com/angular-threejs/angular-three/pull/118))
+
+### 💅 Refactors
+
+- **examples:** rename Wave 1 and Wave 2 labs to descriptive names ([#117](https://github.com/angular-threejs/angular-three/pull/117))
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+
 ## 5.5.0 (2026-12-29)
 
 ### 🚀 Features
