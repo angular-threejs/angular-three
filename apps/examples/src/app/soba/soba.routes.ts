@@ -298,6 +298,10 @@ const routes: Routes = [
 		},
 	},
 	{
+		path: 'core-ergonomics',
+		loadComponent: () => import('./core-ergonomics/core-ergonomics'),
+	},
+	{
 		path: '',
 		redirectTo: 'stars',
 		pathMatch: 'full',

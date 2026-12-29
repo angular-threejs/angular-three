@@ -234,7 +234,7 @@ export function storyObject(
 			args['options'] = {};
 			for (const optKey in argOption) {
 				const opt = argOption[optKey];
-				if (opt['defaultValue']) {
+				if (opt != null && typeof opt === 'object' && 'defaultValue' in opt) {
 					args['options'][optKey] = opt['defaultValue'];
 					argTypes[`options.${optKey}`] = opt['control'];
 				} else {
@@ -244,7 +244,7 @@ export function storyObject(
 			continue;
 		}
 
-		if (argOption['defaultValue']) {
+		if (argOption != null && typeof argOption === 'object' && 'defaultValue' in argOption) {
 			args[argKey] = argOption.defaultValue;
 			argTypes[argKey] = argOption.control;
 		} else {
