@@ -1,3 +1,16 @@
+## 5.5.0 (2026-12-29)
+
+### 🚀 Features
+
+- **core:** bring NgtSelection and NgtSelect to parity with react-postprocessing ([#114](https://github.com/angular-threejs/angular-three/pull/114))
+- **examples:** add lusion-connectors and wave 4 postprocessing showcases ([#113](https://github.com/angular-threejs/angular-three/pull/113))
+- **postprocessing:** live-mutable effect props, custom accessors, and real-peer test parity ([#115](https://github.com/angular-threejs/angular-three/pull/115))
+- **soba:** add Wave 3 loaders, NgtsSVG, exportGLTF, stories, and showcase ([#116](https://github.com/angular-threejs/angular-three/pull/116))
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+
 ## 5.4.0 (2026-12-29)
 
 ### 🚀 Features
