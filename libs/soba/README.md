@@ -1,6 +1,6 @@
 # `angular-three-soba`
 
-`angular-three-soba` provides a comprehensive set of utilities and abstractions for building 3D applications with Angular Three. It offers components and helpers for various aspects of your projects, including cameras, controls, loaders, materials, shaders, and more. These components are ported from the popular React Three Fiber [`drei`](https://github.com/pmndrs/drei) library, making it easier for developers familiar with `drei` to leverage its functionality within the Angular ecosystem.
+`angular-three-soba` provides a comprehensive set of utilities and abstractions for building 3D applications with Angular Three. It offers components, directives, and signal-based helpers for abstractions, cameras, controls, gizmos, loaders, materials, performances, shaders, staging, stats, and more. Many utilities are ported from React Three Fiber's [`drei`](https://github.com/pmndrs/drei) library for idiomatic use in Angular.
 
 ## Documentation
 
@@ -14,56 +14,80 @@ npm install angular-three-soba three-stdlib
 # pnpm add angular-three-soba three-stdlib
 ```
 
-> There are more peer dependencies that the consumers might need to install separately based on the secondary entry points that they pull in. Check the secondary entry points documentation for more information.
+> Some secondary entry points rely on optional peer dependencies (such as `troika-three-text`, `camera-controls`, `maath`, `stats-gl`, `three-mesh-bvh`, `three-custom-shader-material`, or `@pmndrs/vanilla`). Check each secondary entry point's documentation for details.
 
 ## Secondary Entry Points
 
-`angular-three-soba` is organized into multiple secondary entry points, each focusing on a specific area of functionality. This modular structure allows you to import only the components you need, keeping your project lean and efficient.
+`angular-three-soba` is organized into 12 secondary entry points so you can import only what you need and keep bundles lean.
 
 ### `angular-three-soba/abstractions`
 
-Provides abstract components and patterns for building reusable and composable 3D elements in Angular Three.
+Composable 3D primitives and screen-aligned helpers, including `NgtsBillboard`, `NgtsClone`, `NgtsEdges`, `NgtsGradientTexture`, `NgtsGrid`, `NgtsHelper`, `NgtsImage`, `NgtsLine` (plus `NgtsCatmullRomLine`, `NgtsCubicBezierLine`, `NgtsQuadraticBezierLine`), `NgtsOutlines`, `NgtsPrismGeometry`, `NgtsRoundedBox`, `NgtsRoundedBoxGeometry`, `NgtsScreenQuad`, `NgtsScreenSizer`, `NgtsScreenSpace`, `NgtsSpriteAnimator`, `NgtsText`, and `NgtsText3D`.
 
 [Read more about `angular-three-soba/abstractions`](./abstractions/README.md)
 
 ### `angular-three-soba/cameras`
 
-Offers a variety of camera components, including specialized cameras like the `CubeCamera`, `OrthographicCamera`, and `PerspectiveCamera`, as well as helper components for camera controls.
+Specialized camera components and render-to-texture helpers, including `NgtsCubeCamera`, `NgtsFisheye`, `NgtsOrthographicCamera`, `NgtsPerspectiveCamera`, and `NgtsCameraContent`.
 
 [Read more about `angular-three-soba/cameras`](./cameras/README.md)
 
 ### `angular-three-soba/controls`
 
-Includes components for user interaction and camera manipulation, such as the `OrbitControls`, `PointerLockControls`, and `TransformControls`.
+Camera and object interaction controls, including `NgtsCameraControls`, `NgtsKeyboardControls`, `NgtsOrbitControls`, `NgtsPointerLockControls`, `NgtsPresentationControls`, `NgtsScrollControls`, and `NgtsTrackballControls`.
 
 [Read more about `angular-three-soba/controls`](./controls/README.md)
 
+### `angular-three-soba/gizmos`
+
+Viewport orientation and manipulation gizmos, including `NgtsGizmoHelper`, `NgtsGizmoViewcube`, `NgtsGizmoViewport`, `NgtsPivotControls`, and `NgtsTransformControls`.
+
+[Read more about `angular-three-soba/gizmos`](./gizmos/README.md)
+
 ### `angular-three-soba/loaders`
 
-Provides loaders for different types of 3D assets, including GLTF, texture, cube texture, HDR, and more.
+Reactive Angular resource loaders and loading indicators for 3D assets, including `gltfResource` / `injectGLTF`, `textureResource` / `injectTexture`, `fbxResource` / `injectFBX`, `fontResource` / `injectFont`, `NgtsLoader`, and `injectProgress`.
 
 [Read more about `angular-three-soba/loaders`](./loaders/README.md)
 
 ### `angular-three-soba/materials`
 
-Offers a collection of materials with advanced features, such as `MeshReflectorMaterial`, `PhysicalMaterial`, `ShaderMaterial`, and `NormalMaterial`.
+Specialized Three.js material components, including `NgtsCustomShaderMaterial`, `NgtsMeshDiscardMaterial`, `NgtsMeshDistortMaterial`, `NgtsMeshPortalMaterial`, `NgtsMeshReflectorMaterial`, `NgtsMeshRefractionMaterial`, `NgtsMeshTransmissionMaterial`, `NgtsMeshWobbleMaterial`, and `NgtsPointMaterial`.
 
 [Read more about `angular-three-soba/materials`](./materials/README.md)
 
 ### `angular-three-soba/misc`
 
-Contains miscellaneous components for various tasks, like the `Stats` component for displaying performance statistics, the `Shadow` component for rendering shadows, and the `Text` component for adding 3D text.
+General-purpose utilities and helpers, including `animations`, `aspect`, `NgtsBakeShadows`, `NgtsComputedAttribute`, `cursor`, `NgtsDecal`, `depthBuffer`, `fbo`, `NgtsHTML`, `intersect`, `NgtsPreload`, `NgtsSampler`, `calculateScaleFactor`, and `NgtsSoftShadows`.
 
 [Read more about `angular-three-soba/misc`](./misc/README.md)
 
+### `angular-three-soba/performances`
+
+Performance optimization and adaptive quality utilities, including `NgtsAdaptiveDpr`, `NgtsAdaptiveEvents`, `NgtsBVH`, `NgtsDetailed`, `NgtsInstances`, `NgtsLOD`, `meshBounds`, `NgtsPerformanceMonitor`, `injectPerformanceMonitor`, `NgtsPoint`, `NgtsPointsBuffer`, `NgtsPointsInstances`, and `NgtsSegments`.
+
+[Read more about `angular-three-soba/performances`](./performances/README.md)
+
 ### `angular-three-soba/shaders`
 
-Includes shader components and utilities for creating custom shaders and post-processing effects.
+Custom shader classes and factory utilities, including `shaderMaterial`, `ImageMaterial`, `GridMaterial`, `MeshRefractionMaterial`, and `PointMaterial`.
 
 [Read more about `angular-three-soba/shaders`](./shaders/README.md)
 
 ### `angular-three-soba/staging`
 
-Provides helpful components for staging and managing 3D scenes, such as the `Environment` component for setting up environment lighting, the `Stage` component for creating a basic stage setup, and the `PresentationControls` component for interactive scene presentations.
+Lighting, environment, framing, and scene composition helpers, including `NgtsAccumulativeShadows`, `NgtsBackdrop`, `NgtsBBAnchor`, `NgtsBounds`, `NgtsCameraShake`, `NgtsCaustics`, `NgtsCenter`, `NgtsCloud` / `NgtsClouds`, `NgtsContactShadows`, `NgtsEnvironment`, `NgtsFloat`, `NgtsHUD`, `NgtsLightformer`, `NgtsMask`, `NgtsRandomizedLights`, `NgtsRenderTexture`, `NgtsResize`, `NgtsShadow`, `NgtsSky`, `NgtsSparkles`, `NgtsSpotLight`, `NgtsStage`, `NgtsStars`, and `NgtsTrail`.
 
 [Read more about `angular-three-soba/staging`](./staging/README.md)
+
+### `angular-three-soba/stats`
+
+Real-time GPU and frame performance overlay powered by `stats-gl` via `NgtsStats`.
+
+[Read more about `angular-three-soba/stats`](./stats/README.md)
+
+### `angular-three-soba/vanilla-exports`
+
+Direct re-exports and Angular Three element type definitions for `@pmndrs/vanilla` classes and helpers (`Fisheye`, `MeshDiscardMaterial`, `Outlines`, `SpriteAnimator`, `Stars`, `Trail`, `shaderMaterial`, and more).
+
+[Read more about `angular-three-soba/vanilla-exports`](./vanilla-exports/README.md)

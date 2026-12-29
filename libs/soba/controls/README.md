@@ -2,10 +2,10 @@
 
 This secondary entry point includes controls for manipulating the camera in your scene.
 
-| Package           | Description                      |
-| ----------------- | -------------------------------- |
-| `camera-controls` | required by `NgtsCameraControls` |
-| `maath`           | required by `NgtsScrollControls` |
+| Package           | Description                                                  |
+| ----------------- | ------------------------------------------------------------ |
+| `camera-controls` | required by `NgtsCameraControls`                             |
+| `maath`           | required by `NgtsPresentationControls`, `NgtsScrollControls` |
 
 ```bash
 npm install camera-controls maath
@@ -19,6 +19,7 @@ npm install camera-controls maath
 - [NgtsKeyboardControls](#ngtskeyboardcontrols)
 - [NgtsOrbitControls](#ngtsorbitcontrols)
 - [NgtsPointerLockControls](#ngtspointerLockcontrols)
+- [NgtsPresentationControls](#ngtspresentationcontrols)
 - [NgtsScrollControls](#ngtsscrollcontrols)
 - [NgtsTrackballControls](#ngtstrackballcontrols)
 
@@ -138,9 +139,7 @@ export class SceneGraph {
 Consume it in any descendant:
 
 ```ts
-@Component({
-	/* ... */
-})
+@Component({/* ... */})
 export class Player {
 	private keyboardControls = injectKeyboardControls();
 
@@ -214,6 +213,50 @@ A component that provides first-person style controls by locking the mouse point
 
 ```html
 <ngts-pointer-lock-controls [options]="{ selector: '#lock-button' }" (lock)="onLock()" (unlock)="onUnlock()" />
+```
+
+## NgtsPresentationControls
+
+A component that wraps projected 3D content so users can inspect and rotate it directly with pointer drags while leaving the scene camera untouched. It supports polar and azimuth clamping, smooth `maath` damping, optional snap-back on release, drag zoom, cursor management, and demand-mode invalidation.
+
+### Object Input (`NgtsPresentationControlsOptions`)
+
+| Property   | Description                                                                                                          | Default Value            |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| enabled    | Whether pointer drag interaction is enabled.                                                                         | `true`                   |
+| snap       | Snap back to `rotation` on release. Pass a number to customize the snap-back damping duration in seconds.            | `false`                  |
+| global     | When `true`, dragging anywhere on the target element rotates content; otherwise dragging starts on projected meshes. | `false`                  |
+| domElement | Custom HTML element for pointer listeners, cursor styling, and `touch-action: none`.                                 | `NgtStore.gl.domElement` |
+| cursor     | Whether to apply `grab` / `grabbing` cursor styles to the target element.                                            | `true`                   |
+| speed      | Drag rotation speed multiplier.                                                                                      | `1`                      |
+| zoom       | Uniform scale applied to the inner group while dragging (damps back to `1` on release).                              | `1`                      |
+| rotation   | Resting Euler rotation `[x, y, z]` in radians.                                                                       | `[0, 0, 0]`              |
+| polar      | Vertical (X-axis) rotation bounds `[min, max]` in radians relative to `rotation[0]`.                                 | `[0, Math.PI / 2]`       |
+| azimuth    | Horizontal (Y-axis) rotation bounds `[min, max]` in radians relative to `rotation[1]`.                               | `[-Infinity, Infinity]`  |
+| damping    | Damping duration in seconds for rotation and zoom smoothing.                                                         | `0.25`                   |
+
+Other `ngt-group` properties (excluding `rotation`) can pass through on `[options]`.
+
+### Outputs
+
+| Output | Description                                                     |
+| ------ | --------------------------------------------------------------- |
+| start  | Emits the initiating `PointerEvent` when a drag gesture starts. |
+| end    | Emits the terminating `PointerEvent` when a drag gesture ends.  |
+
+### Usage
+
+```html
+<ngts-presentation-controls
+	[options]="{ global: true, snap: true, polar: [-0.4, 0.4], azimuth: [-0.8, 0.8] }"
+	(start)="onDragStart($event)"
+	(end)="onDragEnd($event)"
+>
+	<ngt-mesh>
+		<ngt-box-geometry />
+		<ngt-mesh-standard-material />
+	</ngt-mesh>
+</ngts-presentation-controls>
 ```
 
 ## NgtsScrollControls

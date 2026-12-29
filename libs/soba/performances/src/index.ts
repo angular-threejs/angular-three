@@ -4,5 +4,7 @@ export * from './lib/bvh';
 export * from './lib/detailed';
 export * from './lib/instances/instances';
 export * from './lib/lod';
+export * from './lib/mesh-bounds';
+export * from './lib/performance-monitor';
 export * from './lib/points/points';
 export * from './lib/segments/segments';

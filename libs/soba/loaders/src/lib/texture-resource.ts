@@ -58,12 +58,13 @@ export function textureResource<TUrl extends string[] | string | Record<string, 
 		effect(() => {
 			if (!resource.hasValue()) return;
 			const result = resource.value();
+			if (!result) return;
 
 			if (onLoad) onLoad(result);
 
 			const gl = store.snapshot.gl;
-			if ('initTexture' in gl) {
-				let textures: THREE.Texture[];
+			if (gl && 'initTexture' in gl) {
+				let textures: Array<THREE.Texture | null | undefined>;
 
 				if (Array.isArray(result)) {
 					textures = result;
@@ -73,7 +74,7 @@ export function textureResource<TUrl extends string[] | string | Record<string, 
 					textures = Object.values(result);
 				}
 
-				textures.forEach(gl.initTexture.bind(gl));
+				textures.filter((t): t is THREE.Texture => Boolean(t)).forEach(gl.initTexture.bind(gl));
 			}
 		});
 
