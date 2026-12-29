@@ -1,6 +1,6 @@
 {
 	"$schema": "https://angular-threejs.github.io/schemas/compat-matrix.schema.json",
-	"updatedAt": "2026-12-29T04:33:20.892Z",
+	"updatedAt": "2026-12-29T09:02:00.000Z",
 	"description": "Compatibility matrix for angular-three ecosystem packages",
 	"combined": [
 		{
@@ -44,7 +44,24 @@
 			"displayName": "Soba",
 			"entries": [
 				{
-					"version": ">=5.0.1 <6.0.0",
+					"version": ">=5.5.0 <6.0.0",
+					"peerDependencies": {
+						"@monogrid/gainmap-js": ">=3.0.0 <4.0.0",
+						"@pmndrs/vanilla": ">=1.24.0 <2.0.0",
+						"angular-three": ">=5.0.0 <6.0.0",
+						"camera-controls": ">=2.8.0 <4.0.0",
+						"hls.js": ">=1.5.17 <2.0.0",
+						"maath": ">=0.10.0 <0.11.0",
+						"ngxtension": ">=3.0.0",
+						"stats-gl": ">=2.0.0",
+						"three-custom-shader-material": ">=5.5.0 <6.5.0",
+						"three-mesh-bvh": ">=0.5.0 <0.11.0",
+						"three-stdlib": ">=2.0.0 <3.0.0",
+						"troika-three-text": ">=0.47.0 <0.55.0"
+					}
+				},
+				{
+					"version": ">=5.0.1 <5.5.0",
 					"peerDependencies": {
 						"@monogrid/gainmap-js": ">=3.0.0 <4.0.0",
 						"@pmndrs/vanilla": ">=1.24.0 <2.0.0",
