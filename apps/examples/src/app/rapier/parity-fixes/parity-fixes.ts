@@ -367,7 +367,7 @@ class StationBadge {
 
 		<!-- isolated tweakpane pane (stacks below RapierWrapper's pane on narrow viewports) -->
 		<tweakpane-pane
-			title="Wave 1 Parity Fixes"
+			title="Rapier Parity Fixes"
 			[left]="paneLeft()"
 			[right]="paneRight()"
 			[top]="paneTop()"

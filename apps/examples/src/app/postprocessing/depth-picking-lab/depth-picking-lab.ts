@@ -9,12 +9,12 @@ import {
 	TweakpanePane,
 } from 'angular-three-tweakpane';
 import { NgtCanvas } from 'angular-three/dom';
-import { SceneGraph, type Wave2StylizedMode, type Wave2Telemetry } from './scene';
+import { type DepthPickingTelemetry, SceneGraph, type StylizedMode } from './scene';
 
 @Component({
 	template: `
 		<ngt-canvas shadows [frameloop]="frameloop()" [camera]="camera">
-			<app-wave-2-lab-scene
+			<app-depth-picking-lab-scene
 				*canvasContent
 				[stylizedMode]="stylizedMode()"
 				[spinHero]="spinHero()"
@@ -59,7 +59,7 @@ import { SceneGraph, type Wave2StylizedMode, type Wave2Telemetry } from './scene
 		</div>
 
 		<tweakpane-pane left="8px" right="auto" [expanded]="true" width="276px">
-			<tweakpane-folder title="Wave 2 Lab" [expanded]="true">
+			<tweakpane-folder title="Depth Picking & Stylized Lab" [expanded]="true">
 				<tweakpane-folder title="Scene" [expanded]="true">
 					<tweakpane-list label="Frameloop" [(value)]="frameloop" [options]="frameloopOptions" />
 					<tweakpane-checkbox label="Spin Hero" [(value)]="spinHero" />
@@ -122,7 +122,7 @@ import { SceneGraph, type Wave2StylizedMode, type Wave2Telemetry } from './scene
 		</p>
 	`,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'postprocessing-wave-2-lab' },
+	host: { class: 'postprocessing-depth-picking-lab' },
 	imports: [
 		NgtCanvas,
 		SceneGraph,
@@ -134,16 +134,10 @@ import { SceneGraph, type Wave2StylizedMode, type Wave2Telemetry } from './scene
 		TweakpaneButton,
 	],
 })
-export default class PostprocessingWave2Lab {
+export default class PostprocessingDepthPickingLab {
 	protected readonly camera = { position: [0, 2.4, 7.2] as [number, number, number], fov: 50 };
 	protected readonly frameloopOptions: Array<'always' | 'demand'> = ['always', 'demand'];
-	protected readonly stylizedModeOptions: Wave2StylizedMode[] = [
-		'none',
-		'sharpness',
-		'halftone',
-		'kuwahara',
-		'linocut',
-	];
+	protected readonly stylizedModeOptions: StylizedMode[] = ['none', 'sharpness', 'halftone', 'kuwahara', 'linocut'];
 	protected readonly halftoneShapeOptions = {
 		Dot: HalftoneShape.Dot,
 		Ellipse: HalftoneShape.Ellipse,
@@ -153,7 +147,7 @@ export default class PostprocessingWave2Lab {
 
 	protected readonly frameloop = signal<'always' | 'demand'>('always');
 	protected readonly spinHero = signal(true);
-	protected readonly stylizedMode = signal<Wave2StylizedMode>('kuwahara');
+	protected readonly stylizedMode = signal<StylizedMode>('kuwahara');
 
 	protected readonly lensEnabled = signal(false);
 	protected readonly lensDistortion = signal(0.18);
@@ -184,7 +178,7 @@ export default class PostprocessingWave2Lab {
 
 	private actionSeq = 0;
 	protected readonly manualAction = signal<{ seq: number; updateTarget: boolean } | null>(null);
-	protected readonly telemetry = signal<Wave2Telemetry>({
+	protected readonly telemetry = signal<DepthPickingTelemetry>({
 		depth: null,
 		point: null,
 		hitpoint: [0, 0, 0],

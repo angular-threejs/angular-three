@@ -82,7 +82,7 @@ function createArenaBlocks(): ArenaBlock[] {
 const ARENA_BLOCKS = createArenaBlocks();
 
 @Component({
-	selector: 'app-wave-1-lab-scene',
+	selector: 'app-effect-group-lab-scene',
 	template: `
 		<ngt-color *args="['#141720']" attach="background" />
 

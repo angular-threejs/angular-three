@@ -14,7 +14,7 @@ import { type ComposerTelemetry, SceneGraph } from './scene';
 @Component({
 	template: `
 		<ngt-canvas [camera]="camera">
-			<app-wave-1-lab-scene
+			<app-effect-group-lab-scene
 				*canvasContent
 				[mergeMode]="mergeMode()"
 				[enableNormalPass]="enableNormalPass()"
@@ -47,7 +47,7 @@ import { type ComposerTelemetry, SceneGraph } from './scene';
 		</div>
 
 		<tweakpane-pane left="8px" right="auto" [expanded]="true" width="268px">
-			<tweakpane-folder title="Wave 1 Lab" [expanded]="true">
+			<tweakpane-folder title="Effect Group Lab" [expanded]="true">
 				<tweakpane-folder title="Composer" [expanded]="true">
 					<tweakpane-list label="Merge Mode" [(value)]="mergeMode" [options]="mergeModeOptions" />
 					<tweakpane-checkbox label="Normal Pass" [(value)]="enableNormalPass" />
@@ -98,7 +98,7 @@ import { type ComposerTelemetry, SceneGraph } from './scene';
 		</p>
 	`,
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	host: { class: 'postprocessing-wave-1-lab' },
+	host: { class: 'postprocessing-effect-group-lab' },
 	imports: [
 		NgtCanvas,
 		SceneGraph,
@@ -110,7 +110,7 @@ import { type ComposerTelemetry, SceneGraph } from './scene';
 		TweakpaneButton,
 	],
 })
-export default class PostprocessingWave1Lab {
+export default class PostprocessingEffectGroupLab {
 	protected readonly camera = { position: [0, 6.5, 11] as [number, number, number], fov: 52 };
 	protected readonly mergeModeOptions: NgtpEffectComposerMergeMode[] = ['auto', 'all', 'none'];
 
