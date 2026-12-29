@@ -1,6 +1,6 @@
 {
 	"$schema": "https://angular-threejs.github.io/schemas/compat-matrix.schema.json",
-	"updatedAt": "2026-12-27T05:42:18.542Z",
+	"updatedAt": "2026-12-29T04:33:20.892Z",
 	"description": "Compatibility matrix for angular-three ecosystem packages",
 	"combined": [
 		{
@@ -157,7 +157,18 @@
 			"displayName": "Postprocessing",
 			"entries": [
 				{
-					"version": ">=5.0.1 <6.0.0",
+					"version": ">=5.4.0 <6.0.0",
+					"peerDependencies": {
+						"angular-three": ">=5.0.0 <6.0.0",
+						"maath": ">=0.10.0 <0.11.0",
+						"n8ao": ">=1.9.4 <3.0.0",
+						"ngxtension": ">=3.0.0",
+						"postprocessing": ">=6.36.0 <7.0.0",
+						"three-stdlib": ">=2.0.0 <3.0.0"
+					}
+				},
+				{
+					"version": ">=5.0.1 <5.4.0",
 					"peerDependencies": {
 						"angular-three": ">=5.0.0 <6.0.0",
 						"maath": ">=0.10.0 <0.11.0",
