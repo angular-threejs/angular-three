@@ -523,16 +523,41 @@ export class NgtpEffectComposer {
 			});
 		});
 
+		const tempSize = new THREE.Vector2();
 		effect(() => {
-			const [composer, width, height, _dpr] = [
+			const [composer, width, height, dpr, gl] = [
 				this.effectComposer(),
 				this.store.size.width(),
 				this.store.size.height(),
 				this.store.viewport.dpr(),
+				this.store.gl(),
 			];
-			void _dpr;
-			if (composer) {
-				composer.setSize(width, height);
+			if (composer && gl) {
+				if (gl.xr?.isPresenting) {
+					const currentSize = gl.getSize(tempSize);
+					composer.setSize(currentSize.width, currentSize.height);
+				} else {
+					let ownerStore = this.store;
+					while (ownerStore.snapshot.previousRoot && ownerStore.snapshot.previousRoot.snapshot.gl === gl) {
+						ownerStore = ownerStore.snapshot.previousRoot;
+					}
+					const ownerDpr = ownerStore === this.store ? dpr : ownerStore.snapshot.viewport.dpr;
+					const ownerWidth = ownerStore === this.store ? width : ownerStore.snapshot.size.width;
+					const ownerHeight = ownerStore === this.store ? height : ownerStore.snapshot.size.height;
+					const currentSize = gl.getSize(tempSize);
+					const dprChanged = gl.getPixelRatio() !== ownerDpr;
+					const sizeChanged = currentSize.width !== ownerWidth || currentSize.height !== ownerHeight;
+					if (dprChanged || sizeChanged) {
+						const updateStyle =
+							typeof HTMLCanvasElement !== 'undefined' && gl.domElement instanceof HTMLCanvasElement;
+						if (dprChanged) {
+							gl.setPixelRatio(ownerDpr);
+						}
+						gl.setSize(ownerWidth, ownerHeight, updateStyle);
+					}
+					composer.setSize(ownerWidth, ownerHeight);
+				}
+				this.store.snapshot.invalidate();
 			}
 		});
 
