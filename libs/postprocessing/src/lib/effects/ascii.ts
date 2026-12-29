@@ -1,8 +1,17 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, effect, input } from '@angular/core';
-import { NgtArgs } from 'angular-three';
-import { mergeInputs } from 'ngxtension/inject-inputs';
-import { Effect } from 'postprocessing';
+import {
+	CUSTOM_ELEMENTS_SCHEMA,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	effect,
+	inject,
+	input,
+} from '@angular/core';
+import { NgtArgs, pick } from 'angular-three';
+import { BlendFunction, Effect } from 'postprocessing';
 import * as THREE from 'three';
+import { NgtpEffect } from '../effect';
+import { areOptionsEqual } from '../pass-utils';
 
 /**
  * Fragment shader for the ASCII effect.
@@ -52,60 +61,80 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 /**
  * Configuration options for the ASCII effect.
  */
-interface ASCIIEffectOptions {
-	/**
-	 * The font family to use for rendering characters.
-	 * @default 'arial'
-	 */
+export interface ASCIIEffectOptions {
+	/** Font family to use for rendering characters. @default 'arial' */
 	font?: string;
-
-	/**
-	 * The character set to use for rendering, ordered from darkest to brightest.
-	 * @default " .:,'-^=*+?!|0#X%WM@"
-	 */
+	/** Character set ordered from darkest to brightest. @default " .:,'-^=*+?!|0#X%WM@" */
 	characters?: string;
-
-	/**
-	 * The font size in pixels for the character texture.
-	 * @default 54
-	 */
+	/** Font size in pixels for the character texture. @default 54 */
 	fontSize?: number;
-
-	/**
-	 * The size of each cell in pixels.
-	 * @default 16
-	 */
+	/** Size of each cell in pixels. @default 16 */
 	cellSize?: number;
-
-	/**
-	 * The color of the ASCII characters in hex format.
-	 * @default '#ffffff'
-	 */
-	color?: string;
-
-	/**
-	 * Whether to invert the brightness mapping.
-	 * @default false
-	 */
+	/** Color of the ASCII characters. @default '#ffffff' */
+	color?: THREE.ColorRepresentation;
+	/** Whether to invert the brightness mapping. @default false */
 	invert?: boolean;
+	/** Blend function for combining with the scene. @default BlendFunction.NORMAL */
+	blendFunction?: BlendFunction;
+	/** Opacity of the effect. @default 1 */
+	opacity?: number;
+}
+
+function createAsciiCharactersTexture(characters: string, font: string, fontSize: number): THREE.CanvasTexture {
+	const canvas = document.createElement('canvas');
+	const SIZE = 1024;
+	const MAX_PER_ROW = 16;
+	const CELL = SIZE / MAX_PER_ROW;
+
+	canvas.width = canvas.height = SIZE;
+	const texture = new THREE.CanvasTexture(
+		canvas,
+		undefined,
+		THREE.RepeatWrapping,
+		THREE.RepeatWrapping,
+		THREE.NearestFilter,
+		THREE.NearestFilter,
+	);
+	const context = canvas.getContext('2d');
+
+	if (!context) {
+		throw new Error('Context not available');
+	}
+
+	context.clearRect(0, 0, SIZE, SIZE);
+	context.font = `${fontSize}px ${font}`;
+	context.textAlign = 'center';
+	context.textBaseline = 'middle';
+	context.fillStyle = '#fff';
+
+	for (let i = 0; i < characters.length; i++) {
+		const char = characters[i];
+		const x = i % MAX_PER_ROW;
+		const y = Math.floor(i / MAX_PER_ROW);
+		context.fillText(char, x * CELL + CELL / 2, y * CELL + CELL / 2);
+	}
+
+	texture.needsUpdate = true;
+	return texture;
 }
 
 /**
- * A postprocessing effect that renders the scene as ASCII art.
- *
- * This effect converts the rendered scene into a grid of ASCII characters,
- * where the character used depends on the brightness of the underlying pixels.
+ * Postprocessing effect that renders the scene as ASCII art.
  *
  * @example
  * ```typescript
  * const effect = new ASCIIEffect({
- *   cellSize: 12,
- *   color: '#00ff00',
- *   characters: ' .:-=+*#%@'
+ *     cellSize: 12,
+ *     color: '#00ff00',
+ *     characters: ' .:-=+*#%@',
  * });
  * ```
  */
 export class ASCIIEffect extends Effect {
+	private _characters: string;
+	private _font: string;
+	private _fontSize: number;
+
 	constructor({
 		font = 'arial',
 		characters = ` .:,'-^=*+?!|0#X%WM@`,
@@ -113,119 +142,180 @@ export class ASCIIEffect extends Effect {
 		cellSize = 16,
 		color = '#ffffff',
 		invert = false,
+		blendFunction,
+		opacity,
 	}: ASCIIEffectOptions = {}) {
+		const charactersTexture = createAsciiCharactersTexture(characters, font, fontSize);
 		const uniforms = new Map<string, THREE.Uniform>([
-			['uCharacters', new THREE.Uniform(new THREE.Texture())],
+			['uCharacters', new THREE.Uniform(charactersTexture)],
 			['uCellSize', new THREE.Uniform(cellSize)],
 			['uCharactersCount', new THREE.Uniform(characters.length)],
 			['uColor', new THREE.Uniform(new THREE.Color(color))],
 			['uInvert', new THREE.Uniform(invert)],
 		]);
 
-		super('ASCIIEffect', fragment, { uniforms });
+		super('ASCIIEffect', fragment, { blendFunction, uniforms });
 
-		const charactersTextureUniform = this.uniforms.get('uCharacters');
+		this._characters = characters;
+		this._font = font;
+		this._fontSize = fontSize;
 
-		if (charactersTextureUniform) {
-			charactersTextureUniform.value = this.createCharactersTexture(characters, font, fontSize);
+		if (opacity !== undefined) {
+			this.blendMode.opacity.value = opacity;
 		}
+	}
+
+	private getUniform<T>(name: string, fallback: T): T {
+		return (this.uniforms.get(name)?.value as T | undefined) ?? fallback;
+	}
+
+	private setUniform(name: string, value: unknown): void {
+		const uniform = this.uniforms.get(name);
+		if (uniform) uniform.value = value;
+	}
+
+	private updateCharactersTexture(): void {
+		const uniform = this.uniforms.get('uCharacters');
+		if (!uniform) return;
+		const previous = uniform.value as THREE.Texture | null | undefined;
+		uniform.value = this.createCharactersTexture(this._characters, this._font, this._fontSize);
+		previous?.dispose();
+	}
+
+	/** Size of each cell in pixels. */
+	get cellSize(): number {
+		return this.getUniform('uCellSize', 16);
+	}
+
+	set cellSize(value: number) {
+		this.setUniform('uCellSize', value);
+	}
+
+	/** Whether brightness mapping is inverted. */
+	get invert(): boolean {
+		return this.getUniform('uInvert', false);
+	}
+
+	set invert(value: boolean) {
+		this.setUniform('uInvert', value);
+	}
+
+	/** Color of the ASCII characters. */
+	get color(): THREE.Color {
+		return this.getUniform('uColor', new THREE.Color('#ffffff'));
+	}
+
+	set color(value: THREE.ColorRepresentation) {
+		const uniform = this.uniforms.get('uColor');
+		if (uniform?.value instanceof THREE.Color) {
+			uniform.value.set(value);
+		}
+	}
+
+	/** Character set ordered from darkest to brightest. */
+	get characters(): string {
+		return this._characters;
+	}
+
+	set characters(value: string) {
+		if (value === this._characters) return;
+		this._characters = value;
+		this.setUniform('uCharactersCount', value.length);
+		this.updateCharactersTexture();
+	}
+
+	/** Font family used for rendering characters. */
+	get font(): string {
+		return this._font;
+	}
+
+	set font(value: string) {
+		if (value === this._font) return;
+		this._font = value;
+		this.updateCharactersTexture();
+	}
+
+	/** Font size in pixels for the character texture. */
+	get fontSize(): number {
+		return this._fontSize;
+	}
+
+	set fontSize(value: number) {
+		if (value === this._fontSize) return;
+		this._fontSize = value;
+		this.updateCharactersTexture();
 	}
 
 	/**
 	 * Creates a texture containing all the ASCII characters.
 	 *
-	 * Draws each character in the character set onto a canvas and creates
-	 * a texture that can be sampled in the shader.
-	 *
-	 * @param characters - The character set to render
-	 * @param font - The font family to use
-	 * @param fontSize - The font size in pixels
-	 * @returns A Three.js texture containing the rendered characters
+	 * @param characters - Character set to render
+	 * @param font - Font family to use
+	 * @param fontSize - Font size in pixels
 	 */
 	public createCharactersTexture(characters: string, font: string, fontSize: number): THREE.Texture {
-		const canvas = document.createElement('canvas');
-		const SIZE = 1024;
-		const MAX_PER_ROW = 16;
-		const CELL = SIZE / MAX_PER_ROW;
+		return createAsciiCharactersTexture(characters, font, fontSize);
+	}
 
-		canvas.width = canvas.height = SIZE;
-		const texture = new THREE.CanvasTexture(
-			canvas,
-			undefined,
-			THREE.RepeatWrapping,
-			THREE.RepeatWrapping,
-			THREE.NearestFilter,
-			THREE.NearestFilter,
-		);
-		const context = canvas.getContext('2d');
-
-		if (!context) {
-			throw new Error('Context not available');
+	override dispose(): void {
+		const uniform = this.uniforms.get('uCharacters');
+		if (uniform?.value instanceof THREE.Texture) {
+			uniform.value.dispose();
+			uniform.value = null;
 		}
-
-		context.clearRect(0, 0, SIZE, SIZE);
-		context.font = `${fontSize}px ${font}`;
-		context.textAlign = 'center';
-		context.textBaseline = 'middle';
-		context.fillStyle = '#fff';
-
-		for (let i = 0; i < characters.length; i++) {
-			const char = characters[i];
-			const x = i % MAX_PER_ROW;
-			const y = Math.floor(i / MAX_PER_ROW);
-			context.fillText(char, x * CELL + CELL / 2, y * CELL + CELL / 2);
-		}
-
-		texture.needsUpdate = true;
-		return texture;
+		super.dispose();
 	}
 }
 
-const defaultOptions: ASCIIEffectOptions = {
-	font: 'arial',
-	characters: ` .:,'-^=*+?!|0#X%WM@`,
-	fontSize: 54,
-	cellSize: 16,
-	color: '#ffffff',
-	invert: false,
-};
-
 /**
- * Angular component that applies an ASCII art postprocessing effect to the scene.
- *
- * Renders the scene as ASCII characters, where character selection is based on
- * the brightness of the underlying pixels.
+ * Applies an ASCII art postprocessing effect to the scene.
  *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-ascii [options]="{ cellSize: 12, color: '#00ff00' }" />
+ *     <ngtp-ascii [options]="{ cellSize: 12, color: '#00ff00' }" />
  * </ngtp-effect-composer>
  * ```
  */
 @Component({
 	selector: 'ngtp-ascii',
 	template: `
-		<ngt-primitive *args="[effect()]" />
+		<ngt-primitive *args="[effect()]" [parameters]="parameters()" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
+	hostDirectives: [{ directive: NgtpEffect, inputs: ['blendFunction', 'opacity'] }],
 })
 export class NgtpASCII {
-	/**
-	 * Configuration options for the ASCII effect.
-	 * @see ASCIIEffectOptions
-	 */
-	options = input(defaultOptions, { transform: mergeInputs(defaultOptions) });
+	options = input({} as ASCIIEffectOptions);
 
-	/** The underlying ASCIIEffect instance */
-	effect = computed(() => new ASCIIEffect(this.options()));
+	private hostEffect = inject(NgtpEffect, { host: true });
+	private ctorOptions = pick(this.options, ['font', 'characters', 'fontSize'], areOptionsEqual);
+
+	effect = computed(() => new ASCIIEffect(this.ctorOptions()));
+
+	protected parameters = computed(() => {
+		const opts = this.options();
+		const params: Record<string, unknown> = {};
+
+		if (opts.cellSize !== undefined) params['cellSize'] = opts.cellSize;
+		if (opts.color !== undefined) params['color'] = opts.color;
+		if (opts.invert !== undefined) params['invert'] = opts.invert;
+
+		const blendFunction = this.hostEffect.blendFunction() ?? opts.blendFunction;
+		if (blendFunction !== undefined) params['blendMode.blendFunction'] = blendFunction;
+
+		const opacity = this.hostEffect.opacity() ?? opts.opacity;
+		if (opacity !== undefined) params['blendMode.opacity.value'] = opacity;
+
+		return params;
+	});
 
 	constructor() {
 		effect((onCleanup) => {
-			const effect = this.effect();
-			onCleanup(() => effect.dispose());
+			const eff = this.effect();
+			onCleanup(() => eff.dispose());
 		});
 	}
 }

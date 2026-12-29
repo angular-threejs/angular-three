@@ -548,7 +548,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(light.layers.isEnabled(10)).toBe(false);
 			expect(light.layers.isEnabled(12)).toBe(true);
 
-			// null blendFunction falls back to BlendFunction.ADD (0) and preserves unrelated mesh layers across reconstruction
+			// null blendFunction falls back to BlendFunction.ADD (0) and live intensity updates in place
 			const initialDisposeSpy = vi.spyOn(effect, 'dispose');
 			for (let layer = 1; layer <= 9; layer++) {
 				mesh.layers.enable(layer);
@@ -561,9 +561,27 @@ describe('Wave 1 effect regression suite', () => {
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
+			expect(host.bloom().effect()).toBe(effect);
+			expect(initialDisposeSpy).not.toHaveBeenCalled();
+			expect(effect.intensity).toBe(3);
+			expect(effect.blendMode.blendFunction).toBe(BlendFunction.ADD);
+			expect(effect.selection.layer).toBe(12);
+			expect(effect.selection.has(mesh)).toBe(true);
+
+			// toggling structural mipmapBlur reconstructs SelectiveBloomEffect, disposes old once, and preserves unrelated mesh layers
+			host.options.set({
+				blendFunction: null as unknown as BlendFunction,
+				selectionLayer: 12,
+				intensity: 3,
+				mipmapBlur: true,
+			});
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
 			const rebuiltEffect = host.bloom().effect();
 			expect(rebuiltEffect).not.toBe(effect);
 			expect(initialDisposeSpy).toHaveBeenCalledTimes(1);
+			expect(rebuiltEffect.intensity).toBe(3);
 			expect(rebuiltEffect.blendMode.blendFunction).toBe(BlendFunction.ADD);
 			expect(rebuiltEffect.selection.layer).toBe(12);
 			expect(rebuiltEffect.selection.has(mesh)).toBe(true);
@@ -787,18 +805,28 @@ describe('Wave 1 effect regression suite', () => {
 			expect(oldDepthTexture).toBeTruthy();
 			expect(initialEffect.cocMaterial.uniforms['depthBuffer']?.value).toBe(customA);
 
+			// mutate focusDistance live while target is active without reconstructing
+			host.options.set({
+				focusDistance: 0.75,
+				target: [0, 0, 10],
+				depthTexture: { texture: customA, packing: THREE.BasicDepthPacking },
+			});
+			fixture.detectChanges();
+			TestBed.flushEffects();
+			expect(host.dof().effect()).toBe(initialEffect);
+
 			// simulate autofocus mutating cocMaterial.focusDistance while target is active
 			initialEffect.cocMaterial.focusDistance = 0.9;
 			expect(initialEffect.cocMaterial.focusDistance).toBe(0.9);
 
-			// clear target and customA -> restores initial focusDistance (0.25) and old composer depthTexture
-			host.options.set({ focusDistance: 0.25 });
+			// clear target and customA -> restores latest live focusDistance (0.75) and old composer depthTexture
+			host.options.set({ focusDistance: 0.75 });
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
 			expect(host.dof().effect()).toBe(initialEffect);
 			expect(initialEffect.target).toBeNull();
-			expect(initialEffect.cocMaterial.focusDistance).toBe(0.25);
+			expect(initialEffect.cocMaterial.focusDistance).toBe(0.75);
 			expect(initialEffect.cocMaterial.uniforms['depthBuffer']?.value).toBe(oldDepthTexture);
 
 			// rebuild composer generation (multisampling 8 -> 4)
@@ -1047,14 +1075,15 @@ describe('Wave 1 effect regression suite', () => {
 	});
 
 	describe('NgtpOutline', () => {
-		it('reactively updates restOptions, updates selection and selectionLayer in place without reconstruction, and warns when autoClear !== false', () => {
+		it('updates live options, selection, and selectionLayer in place without reconstruction, reconstructs on camera change, and warns when autoClear !== false', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 			const meshA = new THREE.Mesh();
 			const meshB = new THREE.Mesh();
+			const nextCamera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
 
 			@Component({
 				template: `
-					<ngtp-effect-composer [options]="{ autoClear: true }">
+					<ngtp-effect-composer [options]="{ autoClear: true, camera: camera() }">
 						<ngtp-outline #outline [options]="options()" />
 					</ngtp-effect-composer>
 				`,
@@ -1063,6 +1092,7 @@ describe('Wave 1 effect regression suite', () => {
 				changeDetection: ChangeDetectionStrategy.OnPush,
 			})
 			class HostScene {
+				camera = signal<THREE.Camera | undefined>(undefined);
 				options = signal<Partial<NgtpOutlineOptions>>({
 					selection: [meshA],
 					selectionLayer: 10,
@@ -1098,7 +1128,7 @@ describe('Wave 1 effect regression suite', () => {
 			expect(initialEffect.selection.has(meshB)).toBe(true);
 			expect(initialEffect.selection.layer).toBe(14);
 
-			// updating restOptions (patternScale, multisampling) reactively updates OutlineEffect
+			// updating patternScale and multisampling updates OutlineEffect in place
 			host.options.set({
 				selection: [meshB],
 				selectionLayer: 14,
@@ -1109,11 +1139,25 @@ describe('Wave 1 effect regression suite', () => {
 			TestBed.flushEffects();
 
 			const updatedEffect = host.outline().effect();
-			expect(updatedEffect).not.toBe(initialEffect);
+			expect(updatedEffect).toBe(initialEffect);
 			expect(updatedEffect.patternScale).toBe(3);
 			expect(updatedEffect.multisampling).toBe(4);
 			expect(updatedEffect.selection.has(meshB)).toBe(true);
 			expect(updatedEffect.selection.layer).toBe(14);
+
+			// changing composer camera reconstructs OutlineEffect and disposes previous instance once
+			const initialDisposeSpy = vi.spyOn(initialEffect, 'dispose');
+			host.camera.set(nextCamera);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			const rebuiltEffect = host.outline().effect();
+			expect(rebuiltEffect).not.toBe(initialEffect);
+			expect(initialDisposeSpy).toHaveBeenCalledTimes(1);
+			expect(rebuiltEffect.patternScale).toBe(3);
+			expect(rebuiltEffect.multisampling).toBe(4);
+			expect(rebuiltEffect.selection.has(meshB)).toBe(true);
+			expect(rebuiltEffect.selection.layer).toBe(14);
 		});
 	});
 });

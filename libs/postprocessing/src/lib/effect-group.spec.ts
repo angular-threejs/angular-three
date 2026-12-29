@@ -6,7 +6,7 @@ import { NgtpN8AO } from '../../n8ao/src/lib/n8ao';
 import { NgtpEffectComposer, NgtpEffectComposerMergeMode } from './effect-composer';
 import { NgtpEffectGroup } from './effect-group';
 import { NgtpBloom } from './effects/bloom';
-import { NgtpChromaticAberration } from './effects/chromatic-abberation';
+import { NgtpChromaticAberration } from './effects/chromatic-aberration';
 import { NgtpGlitch } from './effects/glitch';
 import { NgtpNoise } from './effects/noise';
 import { NgtpTiltShift2 } from './effects/tilt-shift-2';
@@ -290,23 +290,23 @@ describe('NgtpEffectGroup', () => {
 		@Component({
 			template: `
 				<ngtp-effect-composer #composer>
-					<ngtp-bloom #bloom [options]="bloomOptions()" />
+					<ngtp-bloom #outerBloom [options]="outerBloomOptions()" />
 					<ngtp-effect-group>
-						<ngtp-noise #noise [options]="noiseOptions()" />
+						<ngtp-bloom #innerBloom [options]="innerBloomOptions()" />
 					</ngtp-effect-group>
 					<ngtp-vignette #vignette />
 				</ngtp-effect-composer>
 			`,
-			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpBloom, NgtpNoise, NgtpVignette],
+			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpBloom, NgtpVignette],
 			schemas: [CUSTOM_ELEMENTS_SCHEMA],
 			changeDetection: ChangeDetectionStrategy.OnPush,
 		})
 		class HostScene {
-			bloomOptions = signal({ intensity: 1 });
-			noiseOptions = signal({ premultiply: false });
+			outerBloomOptions = signal({ mipmapBlur: false });
+			innerBloomOptions = signal({ mipmapBlur: false });
 			composer = viewChild.required<NgtpEffectComposer>('composer');
-			bloom = viewChild.required<NgtpBloom>('bloom');
-			noise = viewChild.required<NgtpNoise>('noise');
+			outerBloom = viewChild.required<NgtpBloom>('outerBloom');
+			innerBloom = viewChild.required<NgtpBloom>('innerBloom');
 			vignette = viewChild.required<NgtpVignette>('vignette');
 		}
 
@@ -320,33 +320,27 @@ describe('NgtpEffectGroup', () => {
 				.passes.filter((p): p is EffectPass => p instanceof EffectPass)
 				.flatMap((p) => getPassEffects(p));
 
-		expect(getOrderedEffects()).toEqual([
-			host.bloom().effectRef()?.nativeElement,
-			host.noise().effectRef()?.nativeElement,
-			host.vignette().effectRef()?.nativeElement,
-		]);
+		const initialOuter = host.outerBloom().effectRef()?.nativeElement;
+		const initialInner = host.innerBloom().effectRef()?.nativeElement;
+		expect(getOrderedEffects()).toEqual([initialOuter, initialInner, host.vignette().effectRef()?.nativeElement]);
 
 		// recreate bloom before the group
-		host.bloomOptions.set({ intensity: 2 });
+		host.outerBloomOptions.set({ mipmapBlur: true });
 		fixture.detectChanges();
 		TestBed.flushEffects();
 
-		expect(getOrderedEffects()).toEqual([
-			host.bloom().effectRef()?.nativeElement,
-			host.noise().effectRef()?.nativeElement,
-			host.vignette().effectRef()?.nativeElement,
-		]);
+		const replacedOuter = host.outerBloom().effectRef()?.nativeElement;
+		expect(replacedOuter).not.toBe(initialOuter);
+		expect(getOrderedEffects()).toEqual([replacedOuter, initialInner, host.vignette().effectRef()?.nativeElement]);
 
-		// recreate noise inside the group
-		host.noiseOptions.set({ premultiply: true });
+		// recreate bloom inside the group
+		host.innerBloomOptions.set({ mipmapBlur: true });
 		fixture.detectChanges();
 		TestBed.flushEffects();
 
-		expect(getOrderedEffects()).toEqual([
-			host.bloom().effectRef()?.nativeElement,
-			host.noise().effectRef()?.nativeElement,
-			host.vignette().effectRef()?.nativeElement,
-		]);
+		const replacedInner = host.innerBloom().effectRef()?.nativeElement;
+		expect(replacedInner).not.toBe(initialInner);
+		expect(getOrderedEffects()).toEqual([replacedOuter, replacedInner, host.vignette().effectRef()?.nativeElement]);
 	});
 
 	it('detaches and disposes retired group passes safely on child recreation and unmounts without double-disposing child Effects', async () => {
@@ -355,21 +349,21 @@ describe('NgtpEffectGroup', () => {
 				<ngtp-effect-composer #composer>
 					@if (showGroup()) {
 						<ngtp-effect-group>
-							<ngtp-noise #noise [options]="noiseOptions()" />
+							<ngtp-bloom #bloom [options]="bloomOptions()" />
 							<ngtp-vignette #vignette />
 						</ngtp-effect-group>
 					}
 				</ngtp-effect-composer>
 			`,
-			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpNoise, NgtpVignette],
+			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpBloom, NgtpVignette],
 			schemas: [CUSTOM_ELEMENTS_SCHEMA],
 			changeDetection: ChangeDetectionStrategy.OnPush,
 		})
 		class HostScene {
 			showGroup = signal(true);
-			noiseOptions = signal({ premultiply: false });
+			bloomOptions = signal({ mipmapBlur: false });
 			composer = viewChild.required<NgtpEffectComposer>('composer');
-			noise = viewChild<NgtpNoise>('noise');
+			bloom = viewChild<NgtpBloom>('bloom');
 			vignette = viewChild<NgtpVignette>('vignette');
 		}
 
@@ -394,8 +388,8 @@ describe('NgtpEffectGroup', () => {
 		const addPassSpy = vi.spyOn(composer, 'addPass');
 		const vignetteDispose = vi.spyOn(vignetteEffect, 'dispose');
 
-		// recreating noise inside the group detaches & disposes the retired pass before dispose runs, never re-adding it
-		host.noiseOptions.set({ premultiply: true });
+		// recreating bloom inside the group detaches & disposes the retired pass before dispose runs, never re-adding it
+		host.bloomOptions.set({ mipmapBlur: true });
 		fixture.detectChanges();
 		TestBed.flushEffects();
 
@@ -444,12 +438,12 @@ describe('NgtpEffectGroup', () => {
 						<ngtp-vignette #outerVignette />
 						<ngtp-n8ao #aoComp [enabled]="ao()" />
 						<ngtp-effect-group #innerGroup [enabled]="inner()">
-							<ngtp-noise #innerNoise [options]="innerNoiseOptions()" />
+							<ngtp-bloom #innerBloom [options]="innerBloomOptions()" />
 						</ngtp-effect-group>
 					</ngtp-effect-group>
 				</ngtp-effect-composer>
 			`,
-			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpVignette, NgtpN8AO, NgtpNoise],
+			imports: [NgtpEffectComposer, NgtpEffectGroup, NgtpVignette, NgtpN8AO, NgtpBloom],
 			schemas: [CUSTOM_ELEMENTS_SCHEMA],
 			changeDetection: ChangeDetectionStrategy.OnPush,
 		})
@@ -457,7 +451,7 @@ describe('NgtpEffectGroup', () => {
 			outer = signal(true);
 			inner = signal(true);
 			ao = signal(true);
-			innerNoiseOptions = signal({ premultiply: false });
+			innerBloomOptions = signal({ mipmapBlur: false });
 			composer = viewChild.required<NgtpEffectComposer>('composer');
 			outerVignette = viewChild.required<NgtpVignette>('outerVignette');
 			aoComp = viewChild.required<NgtpN8AO>('aoComp');
@@ -498,7 +492,7 @@ describe('NgtpEffectGroup', () => {
 		const initialInnerDispose = vi.spyOn(initialInnerPass, 'dispose');
 		const addPassSpy = vi.spyOn(composer, 'addPass');
 
-		host.innerNoiseOptions.set({ premultiply: true });
+		host.innerBloomOptions.set({ mipmapBlur: true });
 		fixture.detectChanges();
 		TestBed.flushEffects();
 

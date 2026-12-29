@@ -13,7 +13,7 @@ import {
 	inject,
 	input,
 } from '@angular/core';
-import { NgtArgs, NgtVector2, NgtVector3, beforeRender, injectStore, is, omit, vector3 } from 'angular-three';
+import { NgtArgs, NgtVector2, NgtVector3, beforeRender, injectStore, is, vector3 } from 'angular-three';
 import { easing } from 'maath';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { BlendFunction, Effect } from 'postprocessing';
@@ -407,6 +407,17 @@ function toVector2(value: NgtVector2 | undefined, fallback: THREE.Vector2): THRE
 	return fallback.clone();
 }
 
+function setVector2Uniform(uniform: THREE.Uniform | undefined, value: NgtVector2): void {
+	if (!(uniform?.value instanceof THREE.Vector2)) return;
+	if (value instanceof THREE.Vector2) {
+		uniform.value.copy(value);
+	} else if (Array.isArray(value)) {
+		uniform.value.set(value[0], value[1]);
+	} else if (typeof value === 'number') {
+		uniform.value.setScalar(value);
+	}
+}
+
 /**
  * A postprocessing effect that simulates camera lens flares.
  *
@@ -420,30 +431,6 @@ function toVector2(value: NgtVector2 | undefined, fallback: THREE.Vector2): THRE
  * ```
  */
 export class LensFlareEffect extends Effect {
-	/**
-	 * Creates a new LensFlareEffect instance.
-	 *
-	 * @param options - Configuration options for the lens flare
-	 * @param options.blendFunction - How to blend with the scene
-	 * @param options.enabled - Whether the effect is enabled
-	 * @param options.glareSize - Size of the glare
-	 * @param options.lensPosition - Position of the lens on screen
-	 * @param options.screenRes - Resolution of the effect
-	 * @param options.starPoints - Number of points in the star pattern
-	 * @param options.flareSize - Size of individual flares
-	 * @param options.flareSpeed - Animation speed of flares
-	 * @param options.flareShape - Shape parameter for flares
-	 * @param options.animated - Whether to animate the effect
-	 * @param options.anamorphic - Enable anamorphic lens simulation
-	 * @param options.colorGain - Color tint for the effect
-	 * @param options.lensDirtTexture - Texture for lens dirt overlay
-	 * @param options.haloScale - Scale of the halo effect
-	 * @param options.secondaryGhosts - Enable secondary ghost images
-	 * @param options.aditionalStreaks - Enable additional streak effects
-	 * @param options.ghostScale - Scale of ghost images
-	 * @param options.opacity - Opacity of the effect
-	 * @param options.starBurst - Enable star burst effect
-	 */
 	constructor({
 		blendFunction = BlendFunction.NORMAL,
 		enabled = true,
@@ -456,7 +443,7 @@ export class LensFlareEffect extends Effect {
 		flareShape = 0.01,
 		animated = true,
 		anamorphic = false,
-		colorGain = new THREE.Color(20, 20, 20),
+		colorGain = new THREE.Color(20, 20, 20) as THREE.ColorRepresentation,
 		lensDirtTexture = null as THREE.Texture | null,
 		haloScale = 0.5,
 		secondaryGhosts = true,
@@ -479,7 +466,10 @@ export class LensFlareEffect extends Effect {
 				['flareShape', new THREE.Uniform(flareShape)],
 				['animated', new THREE.Uniform(animated)],
 				['anamorphic', new THREE.Uniform(anamorphic)],
-				['colorGain', new THREE.Uniform(colorGain)],
+				[
+					'colorGain',
+					new THREE.Uniform(colorGain instanceof THREE.Color ? colorGain : new THREE.Color(colorGain)),
+				],
 				['lensDirtTexture', new THREE.Uniform(lensDirtTexture)],
 				['haloScale', new THREE.Uniform(haloScale)],
 				['secondaryGhosts', new THREE.Uniform(secondaryGhosts)],
@@ -489,6 +479,162 @@ export class LensFlareEffect extends Effect {
 				['opacity', new THREE.Uniform(opacity)],
 			]),
 		});
+	}
+
+	private getUniform<T>(name: string, fallback: T): T {
+		return (this.uniforms.get(name)?.value as T | undefined) ?? fallback;
+	}
+
+	private setUniform(name: string, value: unknown): void {
+		const uniform = this.uniforms.get(name);
+		if (uniform) uniform.value = value;
+	}
+
+	get enabled(): boolean {
+		return this.getUniform('enabled', true);
+	}
+
+	set enabled(value: boolean) {
+		this.setUniform('enabled', value);
+	}
+
+	get glareSize(): number {
+		return this.getUniform('glareSize', 0.2);
+	}
+
+	set glareSize(value: number) {
+		this.setUniform('glareSize', value);
+	}
+
+	get lensPosition(): THREE.Vector2 {
+		return this.getUniform('lensPosition', new THREE.Vector2(0.01, 0.01));
+	}
+
+	set lensPosition(value: NgtVector2) {
+		setVector2Uniform(this.uniforms.get('lensPosition'), value);
+	}
+
+	get screenRes(): THREE.Vector2 {
+		return this.getUniform('screenRes', new THREE.Vector2(0, 0));
+	}
+
+	set screenRes(value: NgtVector2) {
+		setVector2Uniform(this.uniforms.get('screenRes'), value);
+	}
+
+	get starPoints(): number {
+		return this.getUniform('starPoints', 6);
+	}
+
+	set starPoints(value: number) {
+		this.setUniform('starPoints', value);
+	}
+
+	get flareSize(): number {
+		return this.getUniform('flareSize', 0.01);
+	}
+
+	set flareSize(value: number) {
+		this.setUniform('flareSize', value);
+	}
+
+	get flareSpeed(): number {
+		return this.getUniform('flareSpeed', 0.01);
+	}
+
+	set flareSpeed(value: number) {
+		this.setUniform('flareSpeed', value);
+	}
+
+	get flareShape(): number {
+		return this.getUniform('flareShape', 0.01);
+	}
+
+	set flareShape(value: number) {
+		this.setUniform('flareShape', value);
+	}
+
+	get animated(): boolean {
+		return this.getUniform('animated', true);
+	}
+
+	set animated(value: boolean) {
+		this.setUniform('animated', value);
+	}
+
+	get anamorphic(): boolean {
+		return this.getUniform('anamorphic', false);
+	}
+
+	set anamorphic(value: boolean) {
+		this.setUniform('anamorphic', value);
+	}
+
+	get colorGain(): THREE.Color {
+		return this.getUniform('colorGain', new THREE.Color(20, 20, 20));
+	}
+
+	set colorGain(value: THREE.ColorRepresentation) {
+		const uniform = this.uniforms.get('colorGain');
+		if (uniform?.value instanceof THREE.Color) {
+			uniform.value.set(value);
+		}
+	}
+
+	get lensDirtTexture(): THREE.Texture | null {
+		return this.getUniform('lensDirtTexture', null);
+	}
+
+	set lensDirtTexture(value: THREE.Texture | null) {
+		this.setUniform('lensDirtTexture', value);
+	}
+
+	get haloScale(): number {
+		return this.getUniform('haloScale', 0.5);
+	}
+
+	set haloScale(value: number) {
+		this.setUniform('haloScale', value);
+	}
+
+	get secondaryGhosts(): boolean {
+		return this.getUniform('secondaryGhosts', true);
+	}
+
+	set secondaryGhosts(value: boolean) {
+		this.setUniform('secondaryGhosts', value);
+	}
+
+	get aditionalStreaks(): boolean {
+		return this.getUniform('aditionalStreaks', true);
+	}
+
+	set aditionalStreaks(value: boolean) {
+		this.setUniform('aditionalStreaks', value);
+	}
+
+	get ghostScale(): number {
+		return this.getUniform('ghostScale', 0.0);
+	}
+
+	set ghostScale(value: number) {
+		this.setUniform('ghostScale', value);
+	}
+
+	get starBurst(): boolean {
+		return this.getUniform('starBurst', false);
+	}
+
+	set starBurst(value: boolean) {
+		this.setUniform('starBurst', value);
+	}
+
+	get opacity(): number {
+		return this.getUniform('opacity', 1.0);
+	}
+
+	set opacity(value: number) {
+		this.setUniform('opacity', value);
 	}
 
 	override setSize(width: number, height: number) {
@@ -517,7 +663,7 @@ export class LensFlareEffect extends Effect {
  * Configuration options for the Angular lens flare component.
  * Extends LensFlareEffect options with position and mouse tracking.
  */
-export type LensFlareOptions = ConstructorParameters<typeof LensFlareEffect>[0] & {
+export type LensFlareOptions = NonNullable<ConstructorParameters<typeof LensFlareEffect>[0]> & {
 	/** World position of the light source for the flare */
 	position: NgtVector3;
 	/** Whether the flare should follow the mouse cursor */
@@ -531,6 +677,16 @@ const defaultOptions: LensFlareOptions = {
 	followMouse: false,
 	smoothTime: 0.7,
 };
+
+const excludedLensFlareParameterKeys = new Set([
+	'position',
+	'followMouse',
+	'smoothTime',
+	'opacity',
+	'screenRes',
+	'lensPosition',
+	'blendFunction',
+]);
 
 /**
  * Angular component that applies a lens flare effect to the scene.
@@ -553,30 +709,41 @@ const defaultOptions: LensFlareOptions = {
 @Component({
 	selector: 'ngtp-lens-flare',
 	template: `
-		<ngt-primitive *args="[effect()]" />
+		<ngt-primitive *args="[effect()]" [parameters]="parameters()" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NgtpLensFlare {
-	/**
-	 * Configuration options for the lens flare effect.
-	 * @see LensFlareOptions
-	 */
 	options = input(defaultOptions, { transform: mergeInputs(defaultOptions) });
 
 	private store = injectStore();
 
 	private effectComposer = inject(NgtpEffectComposer);
 
-	private effectOptions = omit(this.options, ['position', 'followMouse', 'smoothTime']);
 	private position = vector3(this.options, 'position');
 
 	private projectedPosition = new THREE.Vector3();
 	private mouse2d = new THREE.Vector2();
 
-	effect = computed(() => new LensFlareEffect(this.effectOptions()));
+	effect = computed(() => new LensFlareEffect());
+
+	protected parameters = computed(() => {
+		const opts = this.options();
+		const params: Record<string, unknown> = {};
+
+		for (const [key, value] of Object.entries(opts as Record<string, unknown>)) {
+			if (value === undefined || excludedLensFlareParameterKeys.has(key)) continue;
+			params[key] = value;
+		}
+
+		if (opts.blendFunction !== undefined) {
+			params['blendMode.blendFunction'] = opts.blendFunction;
+		}
+
+		return params;
+	});
 
 	constructor() {
 		effect(() => {

@@ -1,5 +1,13 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, effect, input } from '@angular/core';
-import { NgtArgs, injectStore, pick } from 'angular-three';
+import {
+	CUSTOM_ELEMENTS_SCHEMA,
+	ChangeDetectionStrategy,
+	Component,
+	computed,
+	effect,
+	input,
+	untracked,
+} from '@angular/core';
+import { NgtArgs } from 'angular-three';
 import { BlendFunction, LUT3DEffect } from 'postprocessing';
 import * as THREE from 'three';
 
@@ -24,6 +32,18 @@ export interface LUTOptions {
 	 * @default false
 	 */
 	tetrahedralInterpolation?: boolean;
+
+	/**
+	 * The input color space for the LUT.
+	 * @default THREE.SRGBColorSpace
+	 */
+	inputColorSpace?: THREE.ColorSpace;
+
+	/**
+	 * The opacity of the effect.
+	 * @default 1
+	 */
+	opacity?: number;
 }
 
 /**
@@ -44,7 +64,9 @@ export interface LUTOptions {
 @Component({
 	selector: 'ngtp-lut',
 	template: `
-		<ngt-primitive *args="[effect()]" />
+		@if (hasLut()) {
+			<ngt-primitive *args="[effect()]" [parameters]="parameters()" />
+		}
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -58,34 +80,29 @@ export class NgtpLUT {
 	 */
 	options = input({} as LUTOptions);
 
-	private lut = pick(this.options, 'lut');
-	private tetrahedralInterpolation = pick(this.options, 'tetrahedralInterpolation');
-
-	private store = injectStore();
+	protected hasLut = computed(() => this.options().lut != null);
 
 	/** The underlying LUT3DEffect instance */
-	effect = computed(() => {
-		const { lut, ...options } = this.options();
-		return new LUT3DEffect(lut, options);
+	effect = computed(() => new LUT3DEffect(untracked(() => this.options().lut) ?? (null as unknown as THREE.Texture)));
+
+	protected parameters = computed(() => {
+		const opts = this.options();
+		const params: Record<string, unknown> = {};
+
+		// place lut before tetrahedralInterpolation so lut's define reset preserves interpolation
+		params['lut'] = opts.lut ?? null;
+		params['tetrahedralInterpolation'] = opts.tetrahedralInterpolation ?? false;
+		if (opts.inputColorSpace !== undefined) params['inputColorSpace'] = opts.inputColorSpace;
+		if (opts.blendFunction !== undefined) params['blendMode.blendFunction'] = opts.blendFunction;
+		if (opts.opacity !== undefined) params['blendMode.opacity.value'] = opts.opacity;
+
+		return params;
 	});
 
 	constructor() {
-		effect(() => {
-			const [effect, lut, tetrahedralInterpolation, invalidate] = [
-				this.effect(),
-				this.lut(),
-				this.tetrahedralInterpolation(),
-				this.store.invalidate(),
-			];
-
-			if (tetrahedralInterpolation) effect.tetrahedralInterpolation = tetrahedralInterpolation;
-			if (lut) effect.lut = lut;
-			invalidate();
-		});
-
 		effect((onCleanup) => {
-			const effect = this.effect();
-			onCleanup(() => effect.dispose());
+			const eff = this.effect();
+			onCleanup(() => eff.dispose());
 		});
 	}
 }

@@ -8,12 +8,13 @@ import {
 	inject,
 	input,
 } from '@angular/core';
-import { injectStore, NgtArgs, NgtSelectionApi, omit, pick, resolveRef } from 'angular-three';
+import { injectStore, NgtArgs, NgtSelectionApi, pick, resolveRef } from 'angular-three';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { BlendFunction, BloomEffectOptions, SelectiveBloomEffect } from 'postprocessing';
 import * as THREE from 'three';
 import { NgtpEffectComposer } from '../effect-composer';
 import { areOptionsEqual } from '../pass-utils';
+import { applyResolution, buildBloomParameters, syncBloomLuminance } from './live-helpers';
 
 /**
  * Configuration options for the selective bloom effect.
@@ -37,6 +38,8 @@ export type SelectiveBloomOptions = BloomEffectOptions & {
 	 * @default false
 	 */
 	ignoreBackground: boolean;
+
+	opacity?: number;
 };
 
 const defaultOptions: SelectiveBloomOptions = {
@@ -101,7 +104,7 @@ function acquireLightLayer(light: THREE.Object3D, layer: number): () => void {
 @Component({
 	selector: 'ngtp-selective-bloom',
 	template: `
-		<ngt-primitive *args="[effect()]" />
+		<ngt-primitive *args="[effect()]" [parameters]="parameters()" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -135,7 +138,7 @@ export class NgtpSelectiveBloom {
 	options = input(defaultOptions, { transform: mergeInputs(defaultOptions) });
 
 	private selectionLayer = pick(this.options, 'selectionLayer');
-	private effectOptions = omit(this.options, ['selectionLayer'], areOptionsEqual);
+	private ctorOptions = pick(this.options, ['mipmapBlur'], areOptionsEqual);
 
 	private store = injectStore();
 	private effectComposer = inject(NgtpEffectComposer);
@@ -153,42 +156,59 @@ export class NgtpSelectiveBloom {
 		return array.map((selected) => resolveRef(selected));
 	});
 
-	effect = computed(() => {
-		const { inverted, ignoreBackground, blendFunction, ...bloomOptions } = this.effectOptions();
-		const effect = new SelectiveBloomEffect(this.effectComposer.scene(), this.effectComposer.camera(), {
-			...bloomOptions,
-			blendFunction: blendFunction ?? BlendFunction.ADD,
-		});
+	effect = computed(
+		() =>
+			new SelectiveBloomEffect(this.effectComposer.scene(), this.effectComposer.camera(), {
+				...this.ctorOptions(),
+				blendFunction: BlendFunction.ADD,
+			}),
+	);
 
-		effect.inverted = inverted;
-		effect.ignoreBackground = ignoreBackground;
+	protected parameters = computed(() => {
+		const opts = this.options();
+		const params = buildBloomParameters(opts);
 
-		return effect;
+		params['inverted'] = opts.inverted;
+		params['ignoreBackground'] = opts.ignoreBackground;
+		params['blendMode.blendFunction'] = opts.blendFunction ?? BlendFunction.ADD;
+		if (opts.opacity !== undefined) params['blendMode.opacity.value'] = opts.opacity;
+
+		return params;
 	});
 
 	constructor() {
+		effect(() => {
+			const bloomEffect = this.effect();
+			const opts = this.options();
+			const resolutionChanged = applyResolution(bloomEffect.resolution, opts, 0.5);
+			const luminanceChanged = syncBloomLuminance(bloomEffect, opts);
+			if (resolutionChanged || luminanceChanged) {
+				this.store.snapshot.invalidate();
+			}
+		});
+
 		effect((onCleanup) => {
 			const bloomEffect = this.effect();
 			onCleanup(() => bloomEffect.dispose());
 		});
 
 		effect((onCleanup) => {
-			const [effect, selectionLayer, selection, invalidate] = [
+			const [bloomEffect, selectionLayer, selection, invalidate] = [
 				this.effect(),
 				this.selectionLayer(),
 				this.resolvedSelection(),
 				this.store.invalidate(),
 			];
 
-			effect.selection.layer = selectionLayer;
+			bloomEffect.selection.layer = selectionLayer;
 			if (selection.length) {
-				effect.selection.set(selection as THREE.Object3D[]);
+				bloomEffect.selection.set(selection as THREE.Object3D[]);
 			}
 			invalidate();
 
 			onCleanup(() => {
 				if (selection.length) {
-					effect.selection.clear();
+					bloomEffect.selection.clear();
 					invalidate();
 				}
 			});
