@@ -26,6 +26,9 @@ export default defineConfig(({ mode }) => {
 		],
 		resolve: {
 			mainFields: ['module', 'main'],
+			// @analogjs/vite-plugin-angular@3.0.1 invokes Vite 8's createIdResolver while Vitest 4 runs Vite 7,
+			// whose resolved config omits resolve.tsconfigPaths and crashes rolldown's viteResolvePlugin on styleUrl imports.
+			tsconfigPaths: false,
 		},
 		test: {
 			globals: true,
