@@ -1,3 +1,19 @@
+## 5.4.0 (2026-12-29)
+
+### 🚀 Features
+
+- **examples:** add Wave 2 optics & shader demos (lensflare, gpgpu-curl-noise, diamond-refraction, spotlight-shadows) ([#110](https://github.com/angular-threejs/angular-three/pull/110))
+- **postprocessing:** add Wave 2 effects, NgtpDepthPicking, and NgtpAutofocus API ([#112](https://github.com/angular-threejs/angular-three/pull/112))
+- **soba:** add core ergonomics exports, stories, and showcase ([#111](https://github.com/angular-threejs/angular-three/pull/111))
+
+### 🩹 Fixes
+
+- **rapier:** fix instanced custom colliders and collision exit cross-firing ([#109](https://github.com/angular-threejs/angular-three/pull/109))
+
+### ❤️ Thank You
+
+- Chau Tran @nartc
+
 ## 5.3.0 (2026-12-28)
 
 ### 🚀 Features
