@@ -22,7 +22,7 @@ npm install angular-three-soba three-stdlib
 
 ### `angular-three-soba/abstractions`
 
-Composable 3D primitives and screen-aligned helpers, including `NgtsBillboard`, `NgtsClone`, `NgtsEdges`, `NgtsGradientTexture`, `NgtsGrid`, `NgtsHelper`, `NgtsImage`, `NgtsLine` (plus `NgtsCatmullRomLine`, `NgtsCubicBezierLine`, `NgtsQuadraticBezierLine`), `NgtsOutlines`, `NgtsPrismGeometry`, `NgtsRoundedBox`, `NgtsRoundedBoxGeometry`, `NgtsScreenQuad`, `NgtsScreenSizer`, `NgtsScreenSpace`, `NgtsSpriteAnimator`, `NgtsText`, and `NgtsText3D`.
+Composable 3D primitives and screen-aligned helpers, including `NgtsBillboard`, `NgtsClone`, `NgtsEdges`, `NgtsGradientTexture`, `NgtsGrid`, `NgtsHelper`, `NgtsImage`, `NgtsLine` (plus `NgtsCatmullRomLine`, `NgtsCubicBezierLine`, `NgtsQuadraticBezierLine`), `NgtsOutlines`, `NgtsPrismGeometry`, `NgtsRoundedBox`, `NgtsRoundedBoxGeometry`, `NgtsScreenQuad`, `NgtsScreenSizer`, `NgtsScreenSpace`, `NgtsSpriteAnimator`, `NgtsSVG`, `NgtsText`, and `NgtsText3D`.
 
 [Read more about `angular-three-soba/abstractions`](./abstractions/README.md)
 
@@ -46,7 +46,7 @@ Viewport orientation and manipulation gizmos, including `NgtsGizmoHelper`, `Ngts
 
 ### `angular-three-soba/loaders`
 
-Reactive Angular resource loaders and loading indicators for 3D assets, including `gltfResource` / `injectGLTF`, `textureResource` / `injectTexture`, `fbxResource` / `injectFBX`, `fontResource` / `injectFont`, `NgtsLoader`, and `injectProgress`.
+Reactive Angular resource loaders, asset exporters, and loading indicators for 3D assets, including `gltfResource` / `injectGLTF`, `textureResource` / `injectTexture`, `fbxResource` / `injectFBX`, `fontResource` / `injectFont`, `ktx2Resource`, `videoTextureResource`, `screenVideoTextureResource`, `webcamVideoTextureResource`, `cubeTextureResource`, `svgResource`, `exportGLTF`, `NgtsLoader`, and `injectProgress`.
 
 [Read more about `angular-three-soba/loaders`](./loaders/README.md)
 

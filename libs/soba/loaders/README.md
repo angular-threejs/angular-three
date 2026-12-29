@@ -9,6 +9,13 @@ This secondary entry point includes various loaders for files such as GLTF, FBX,
     - [`gltfResource`](#gltfresource)
     - [`textureResource`](#textureresource)
     - [`fbxResource`](#fbxresource)
+    - [`ktx2Resource`](#ktx2resource)
+    - [`videoTextureResource`](#videotextureresource)
+    - [`screenVideoTextureResource` & `webcamVideoTextureResource`](#screenvideotextureresource--webcamvideotextureresource)
+    - [`cubeTextureResource`](#cubetextureresource)
+    - [`svgResource`](#svgresource)
+- [Exporters](#exporters)
+    - [`exportGLTF`](#exportgltf)
 - [Progress Tracking](#progress-tracking)
     - [`progress`](#progress)
     - [`NgtsLoader`](#ngtsloader)
@@ -143,6 +150,185 @@ class MyComponent {
 Static methods:
 
 - `fbxResource.preload(input): void`: Preloads FBX models into the cache.
+
+### `ktx2Resource`
+
+Creates a resource for loading GPU-compressed `.ktx2` (Basis Universal) textures using `KTX2Loader`. Automatically detects supported GPU formats against the active `WebGLRenderer`, caches per renderer/configuration, and initializes loaded textures with the renderer.
+
+By default, `ktx2Resource` loads the Apache-2.0 Basis Universal transcoder files (`basis_transcoder.js` and `basis_transcoder.wasm`) from jsDelivr (`https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/`). To self-host the transcoder binaries, call `ktx2Resource.setBasisPath('/basis/')` once at startup or pass `basisPath` per call.
+
+```ts
+import { ktx2Resource } from 'angular-three-soba/loaders';
+
+// Optional: self-host Apache-2.0 basis_transcoder.js + basis_transcoder.wasm
+ktx2Resource.setBasisPath('/basis/');
+
+@Component({
+	template: `
+		@if (albedo.value(); as map) {
+			<ngt-mesh>
+				<ngt-mesh-standard-material [map]="map" />
+			</ngt-mesh>
+		}
+	`,
+})
+class MyComponent {
+	albedo = ktx2Resource(() => '/textures/albedo.ktx2');
+}
+```
+
+Options:
+
+| Option        | Type                            | Default         | Description                                                                   |
+| ------------- | ------------------------------- | --------------- | ----------------------------------------------------------------------------- |
+| `basisPath`   | `string`                        | jsDelivr CDN    | Path to directory containing `basis_transcoder.js` and `basis_transcoder.wasm`. |
+| `workerLimit` | `number`                        | `4`             | Maximum Web Workers per transcoder pool.                                      |
+| `extensions`  | `(loader: KTX2Loader) => void`  | -               | Custom callback invoked on the `KTX2Loader` before loading.                   |
+| `onLoad`      | `(data) => void`                | -               | Callback fired when texture(s) finish loading.                                |
+| `injector`    | `Injector`                      | -               | Optional injector for DI context.                                             |
+
+Static methods:
+
+- `ktx2Resource.setBasisPath(path: string): void`: Sets the global default path for `basis_transcoder.js` and `basis_transcoder.wasm`.
+- `ktx2Resource.preload(input, gl: THREE.WebGLRenderer, options?): void`: Preloads KTX2 texture(s) into the renderer-scoped cache. **Requires an active `gl: THREE.WebGLRenderer`** so `KTX2Loader.detectSupport(gl)` can select the target GPU format.
+- `ktx2Resource.clear(input, gl: THREE.WebGLRenderer, options?): void`: Evicts cached KTX2 promise(s) for a renderer/configuration and clears `THREE.Cache`.
+
+### `videoTextureResource`
+
+Creates a resource that turns a video URL or `MediaStream` into a `THREE.VideoTexture` with automatic element/texture/HLS cleanup.
+
+For `.m3u8` HLS streams in browsers without native HLS playback, install the optional peer dependency `hls.js` (`^1.5.17`) and pass a lazy loader callback via `loadHls: () => import('hls.js')` so `hls.js` is only bundled when used.
+
+```ts
+import { videoTextureResource } from 'angular-three-soba/loaders';
+
+@Component({
+	template: `
+		@if (video.value(); as map) {
+			<ngt-mesh>
+				<ngt-plane-geometry *args="[16, 9]" />
+				<ngt-mesh-basic-material [map]="map" [toneMapped]="false" />
+			</ngt-mesh>
+		}
+	`,
+})
+class VideoScreen {
+	video = videoTextureResource(() => '/videos/stream.m3u8', {
+		muted: true,
+		loop: true,
+		loadHls: () => import('hls.js'),
+	});
+}
+```
+
+Options (`NgtsVideoTextureOptions`):
+
+| Option        | Type                                                              | Default            | Description                                                                   |
+| ------------- | ----------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------- |
+| `unsuspended` | `'canplay' \| 'canplaythrough' \| 'loadedmetadata' \| 'loadeddata'` | `'loadedmetadata'` | Video readiness event that resolves the resource.                             |
+| `start`       | `boolean`                                                         | `true`             | Start playback automatically once ready (autoplay rejections are non-fatal).  |
+| `muted`       | `boolean`                                                         | `true`             | Mute the underlying `<video>` element.                                        |
+| `loop`        | `boolean`                                                         | `true`             | Loop playback.                                                                |
+| `playsInline` | `boolean`                                                         | `true`             | Set `playsInline` on the `<video>` element.                                   |
+| `crossOrigin` | `string \| null`                                                  | `'anonymous'`      | CORS attribute (`null` omits setting `crossOrigin`).                          |
+| `hls`         | `Record<string, unknown>`                                         | -                  | Optional configuration object passed to the `hls.js` constructor.             |
+| `loadHls`     | `() => Promise<NgtsHlsModule>`                                    | -                  | Consumer-owned lazy factory for optional peer `hls.js` (`^1.5.17`).           |
+| `onVideo`     | `(video: HTMLVideoElement) => void`                               | -                  | Callback invoked with the created `<video>` element before attaching source.  |
+| `injector`    | `Injector`                                                        | -                  | Optional injector for DI context.                                             |
+
+### `screenVideoTextureResource` & `webcamVideoTextureResource`
+
+Create gesture-gated capture resources that turn `getDisplayMedia()` (screen sharing) or `getUserMedia()` (webcam) streams into a `THREE.VideoTexture`. Both stay `'idle'` on mount until `start()` is invoked from a user interaction handler, and expose `stop()` and `destroy()` to deterministically stop owned media tracks and dispose the texture.
+
+```ts
+import { screenVideoTextureResource, webcamVideoTextureResource } from 'angular-three-soba/loaders';
+
+@Component({...})
+class CaptureComponent {
+	screen = screenVideoTextureResource({
+		constraints: () => ({ video: true, audio: false }),
+	});
+
+	webcam = webcamVideoTextureResource({
+		constraints: () => ({ video: { facingMode: 'user' } }),
+	});
+
+	startScreen() {
+		this.screen.start();
+	}
+
+	stopScreen() {
+		this.screen.stop();
+	}
+}
+```
+
+### `cubeTextureResource`
+
+Creates a resource for loading six-face `THREE.CubeTexture` cubemaps (`[px, nx, py, ny, pz, nz]`). Applies `colorSpace` synchronously on resolution and initializes the texture with the active WebGL renderer.
+
+```ts
+import { cubeTextureResource } from 'angular-three-soba/loaders';
+
+@Component({...})
+class SkyboxComponent {
+	skybox = cubeTextureResource(
+		() => ['px.png', 'nx.png', 'py.png', 'ny.png', 'pz.png', 'nz.png'],
+		{ path: '/textures/cube/' },
+	);
+}
+```
+
+Static methods:
+
+- `cubeTextureResource.preload(files, options?): void`: Preloads a six-face cube texture into the cache.
+- `cubeTextureResource.clear(files): void`: Clears a cached cube texture.
+
+### `svgResource`
+
+Creates a resource for loading and parsing SVG URLs or inline `{ svg: string }` markup using `SVGLoader`. URL sources are cached across consumers, while inline `{ svg }` sources are parsed directly without caching.
+
+```ts
+import { svgResource } from 'angular-three-soba/loaders';
+
+@Component({...})
+class LogoComponent {
+	// From URL
+	logo = svgResource(() => '/assets/logo.svg');
+
+	// From inline SVG markup
+	badge = svgResource(() => ({
+		svg: '<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#ff0000" /></svg>',
+	}));
+}
+```
+
+Static methods:
+
+- `svgResource.preload(url: string): void`: Preloads an SVG URL into the cache.
+- `svgResource.clear(url?: string): void`: Evicts a cached SVG URL or clears the entire cache.
+
+## Exporters
+
+### `exportGLTF`
+
+Exports a Three.js `Object3D` (or array of `Object3D`s) to a binary `.glb` (`'model/gltf-binary'`) or JSON `.gltf` (`'model/gltf+json'`) `File` using `GLTFExporter`. Produces no DOM mutations or automatic downloads so callers can download, upload, or inspect the returned `File`.
+
+```ts
+import { exportGLTF } from 'angular-three-soba/loaders';
+
+// Export as binary GLB ('scene.glb')
+const glbFile = await exportGLTF(mesh);
+
+// Export as JSON glTF with custom name and plugin
+const gltfFile = await exportGLTF(scene, {
+	name: 'showroom',
+	binary: false,
+	extensions: (exporter) => {
+		exporter.register((writer) => ({ beforeParse: () => console.log('exporting', writer) }));
+	},
+});
+```
 
 ## Progress Tracking
 

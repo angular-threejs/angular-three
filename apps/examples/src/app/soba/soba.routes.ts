@@ -302,6 +302,10 @@ const routes: Routes = [
 		loadComponent: () => import('./core-ergonomics/core-ergonomics'),
 	},
 	{
+		path: 'loaders-and-assets',
+		loadComponent: () => import('./loaders-and-assets/loaders-and-assets'),
+	},
+	{
 		path: '',
 		redirectTo: 'stars',
 		pathMatch: 'full',

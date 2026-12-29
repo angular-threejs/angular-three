@@ -67,6 +67,8 @@ module.exports = [
 						'@storybook/angular',
 						// workspace package uses 0.0.0-replace until nx release
 						'angular-three',
+						// optional peer loaded by consumer via loadHls callback
+						'hls.js',
 						'storybook',
 						'tslib',
 						'vite',

@@ -29,6 +29,7 @@ npm install troika-three-text three-mesh-bvh
 - [NgtsEdges](#ngtsedges)
 - [NgtsPrismGeometry](#ngtsprismgeometry)
 - [NgtsGradientTexture](#ngtsgradienttexture)
+- [NgtsSVG](#ngtssvg)
 - [helper](#helper)
     - [NgtsHelper](#ngtshelper)
 
@@ -373,6 +374,35 @@ A declarative `THREE.Texture` which attaches to "map" by default. You can use th
 <ngt-mesh-basic-material>
 	<ngts-gradient-texture [stops]="[0, 0.5, 1]" [colors]="['red', 'green', 'blue']" />
 </ngt-mesh-basic-material>
+```
+
+## NgtsSVG
+
+Renders an SVG URL, inline `{ svg: string }` markup, or pre-parsed `SVGResult` as planar fill (`ShapeGeometry`) and stroke (`SVGLoader.pointsToStroke`) meshes inside a Y-flipped inner group. Automatically disposes internally created geometries and materials while leaving caller-provided `fillMaterial` and `strokeMaterial` instances untouched.
+
+### Inputs
+
+| Input | Description                                                                   | Required |
+| ----- | ----------------------------------------------------------------------------- | -------- |
+| `src` | SVG URL string, inline `{ svg: string }` markup, pre-parsed `SVGResult`, or nullish. | Yes      |
+
+### Object Inputs (`NgtsSVGOptions`)
+
+| Property         | Description                                                                                             | Default Value   |
+| ---------------- | ------------------------------------------------------------------------------------------------------- | --------------- |
+| `skipFills`      | Skip generating fill meshes for SVG paths.                                                              | `false`         |
+| `skipStrokes`    | Skip generating stroke meshes for SVG paths.                                                            | `false`         |
+| `fillOpacity`    | Opacity override (`0`–`1`) for internally created fill materials.                                       | `undefined`     |
+| `strokeOpacity`  | Opacity override (`0`–`1`) for internally created stroke materials.                                     | `undefined`     |
+| `fillMaterial`   | Caller-owned material used for fill meshes (never mutated or disposed by `NgtsSVG`).                    | `undefined`     |
+| `strokeMaterial` | Caller-owned material used for stroke meshes (never mutated or disposed by `NgtsSVG`).                  | `undefined`     |
+| `curveSegments`  | Number of curve segments passed to `THREE.ShapeGeometry`.                                               | `12`            |
+| `depth`          | Layer ordering strategy: `'renderOrder'` (ascending `renderOrder`, `depthWrite: false`) or `'offset'` (`position.z` steps of `0.001`, `depthWrite: true`). | `'renderOrder'` |
+
+Also accepts all `ngt-group` options (such as `position`, `rotation`, `scale`) and forwards `NgtObjectEvents` pointer events.
+
+```html
+<ngts-svg [src]="'/assets/logo.svg'" [options]="{ scale: 0.01, depth: 'renderOrder' }" />
 ```
 
 ## `helper`

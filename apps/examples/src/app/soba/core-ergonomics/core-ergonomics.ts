@@ -22,7 +22,6 @@ import { CoreErgonomicsPerfSnapshot, SceneGraph } from './scene';
 		<aside class="hud" aria-label="Soba Core Ergonomics controls">
 			<header class="hud-header">
 				<span class="hud-title">Soba Core Ergonomics</span>
-				<span class="hud-pill">Wave 2</span>
 			</header>
 
 			<div class="hud-section">
@@ -177,18 +176,9 @@ import { CoreErgonomicsPerfSnapshot, SceneGraph } from './scene';
 			font-weight: 600;
 			color: #f8fafc;
 		}
-		.hud-pill,
 		.hud-badge,
 		.hud-slider code {
 			font-family: ui-monospace, monospace;
-		}
-		.hud-pill {
-			padding: 2px 7px;
-			border-radius: 999px;
-			background: rgba(34, 211, 238, 0.14);
-			border: 1px solid rgba(34, 211, 238, 0.32);
-			color: #67e8f9;
-			font-size: 10px;
 		}
 		.hud-section {
 			min-height: 26px;

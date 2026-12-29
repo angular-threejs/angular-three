@@ -16,5 +16,6 @@ export * from './lib/screen-quad';
 export * from './lib/screen-sizer';
 export * from './lib/screen-space';
 export * from './lib/sprite-animator';
+export * from './lib/svg';
 export * from './lib/text';
 export * from './lib/text-3d';
