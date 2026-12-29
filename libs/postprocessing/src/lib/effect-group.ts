@@ -16,7 +16,7 @@ import {
 	viewChild,
 } from '@angular/core';
 import { NgtArgs, extend, getInstanceState, injectStore } from 'angular-three';
-import { Effect, Pass } from 'postprocessing';
+import { DepthCopyPass, Effect, Pass } from 'postprocessing';
 import * as THREE from 'three';
 import { Group } from 'three';
 import { NgtpEffectComposer } from './effect-composer';
@@ -102,14 +102,21 @@ export class NgtpEffectGroup {
 				this.retryVersion(),
 			];
 
-			if (isDevMode() && children.some((child) => child instanceof Pass || isEffectGroupSlot(child))) {
+			if (
+				isDevMode() &&
+				children.some(
+					(child) => (child instanceof Pass && !(child instanceof DepthCopyPass)) || isEffectGroupSlot(child),
+				)
+			) {
 				console.warn(
 					'[NGT PostProcessing]: ngtp-effect-group only supports Effect children; nested groups and standalone Pass components are ignored.',
 				);
 			}
 
-			const effects = children.filter((child): child is Effect => child instanceof Effect);
-			const entries = partitionEffects(camera, effects, mergeMode);
+			const groupChildren = children.filter(
+				(child): child is Effect | DepthCopyPass => child instanceof Effect || child instanceof DepthCopyPass,
+			);
+			const entries = partitionEffects(camera, groupChildren, mergeMode);
 			const enabled = untracked(this.enabled);
 
 			for (const entry of entries) {
@@ -117,7 +124,9 @@ export class NgtpEffectGroup {
 					entry.pass.mainScene = scene;
 				}
 				entry.pass.enabled = enabled;
-				this.effectComposer.groupPasses.add(entry.pass);
+				if (!(entry.pass instanceof DepthCopyPass)) {
+					this.effectComposer.groupPasses.add(entry.pass);
+				}
 			}
 
 			this.groupSlot.needsRebuild = false;

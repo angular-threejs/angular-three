@@ -17,6 +17,7 @@ import { beforeRender, extend, getInstanceState, injectStore, pick } from 'angul
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import {
 	CopyPass,
+	DepthCopyPass,
 	DepthDownsamplingPass,
 	EffectComposer,
 	EffectPass,
@@ -408,6 +409,8 @@ export class NgtpEffectComposer {
 					if (composerDepth !== null && passDepth === composerDepth) {
 						pass.setDepthTexture(null as unknown as THREE.Texture);
 					}
+				} else if (pass instanceof DepthCopyPass) {
+					pass.setDepthTexture(null as unknown as THREE.Texture);
 				}
 			}
 		}
@@ -430,8 +433,11 @@ export class NgtpEffectComposer {
 		} = gen;
 		const passes = composer.passes;
 
+		const isAuxiliaryPass = (pass: Pass) =>
+			pass === normalPass || pass === downSamplingPass || pass instanceof DepthCopyPass;
+
 		const hasEnabledChildPass = passes.some(
-			(pass) => !ownedBasePasses.has(pass) && pass !== trailingCopyPass && pass.enabled,
+			(pass) => !ownedBasePasses.has(pass) && pass !== trailingCopyPass && !isAuxiliaryPass(pass) && pass.enabled,
 		);
 		if (normalPass) normalPass.enabled = hasEnabledChildPass;
 		if (downSamplingPass) downSamplingPass.enabled = hasEnabledChildPass;
@@ -450,8 +456,6 @@ export class NgtpEffectComposer {
 		}
 
 		if (passes.length === 0) return;
-
-		const isAuxiliaryPass = (pass: Pass) => pass === normalPass || pass === downSamplingPass;
 
 		if (trailingCopyPass && passes[passes.length - 1] === trailingCopyPass) {
 			const terminalPass = passes.length > 1 ? passes[passes.length - 2] : null;
@@ -587,6 +591,8 @@ export class NgtpEffectComposer {
 						if (composerDepth !== null && passDepth === composerDepth) {
 							entry.pass.setDepthTexture(null as unknown as THREE.Texture);
 						}
+					} else if (addedBorrowedPasses.has(entry.pass) && entry.pass instanceof DepthCopyPass) {
+						entry.pass.setDepthTexture(null as unknown as THREE.Texture);
 					}
 				}
 
@@ -611,14 +617,17 @@ export class NgtpEffectComposer {
 					failedEntry = null;
 				}
 
-				if (
-					entries.length > 0 &&
-					this.groupPasses.has(entries[entries.length - 1].pass) &&
-					autoRenderToScreen
-				) {
-					trailingCopyPass = new CopyPass();
-					addedPasses.push(trailingCopyPass);
-					composer.addPass(trailingCopyPass);
+				if (entries.length > 0 && autoRenderToScreen) {
+					const lastEntry = entries[entries.length - 1];
+					if (
+						this.groupPasses.has(lastEntry.pass) ||
+						lastEntry.pass instanceof DepthCopyPass ||
+						(!lastEntry.owned && entries.some((entry) => entry.pass instanceof DepthCopyPass))
+					) {
+						trailingCopyPass = new CopyPass();
+						addedPasses.push(trailingCopyPass);
+						composer.addPass(trailingCopyPass);
+					}
 				}
 
 				this.activeTrailingCopyPass = trailingCopyPass;
