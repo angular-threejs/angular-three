@@ -8,6 +8,8 @@ import { NgtrPhysics } from './physics';
 import { NgtrRigidBody } from './rigid-body';
 import { mountRapierScene } from './test-utils';
 import type {
+	NgtrCollisionEnterPayload,
+	NgtrCollisionExitPayload,
 	NgtrIntersectionEnterPayload,
 	NgtrIntersectionExitPayload,
 	NgtrPhysicsOptions,
@@ -101,6 +103,100 @@ class SensorSlotReuseScene {
 
 	sensorA = viewChild<NgtrCuboidCollider>('sensorA');
 	unrelated = viewChild<NgtrCuboidCollider>('unrelated');
+}
+
+@Component({
+	template: `
+		<ngtr-physics [options]="{ paused: true, timeStep: 1 / 60 }">
+			<ng-template>
+				<ngt-object3D
+					rigidBody="fixed"
+					[position]="[0, 0, 0]"
+					[options]="{ colliders: false }"
+					(collisionEnter)="onCollisionEnter($event)"
+					(collisionExit)="onCollisionExit($event)"
+					(intersectionEnter)="onIntersectionEnter($event)"
+					(intersectionExit)="onIntersectionExit($event)"
+				>
+					<ngt-object3D [cuboidCollider]="[1, 1, 1]" />
+				</ngt-object3D>
+				@if (showBodyB()) {
+					<ngt-object3D
+						rigidBody="dynamic"
+						#bodyB="rigidBody"
+						[position]="[0.5, 0, 0]"
+						[options]="{ colliders: false, gravityScale: 0 }"
+						(collisionEnter)="onCollisionEnter($event)"
+						(collisionExit)="onCollisionExit($event)"
+						(intersectionEnter)="onIntersectionEnter($event)"
+						(intersectionExit)="onIntersectionExit($event)"
+					>
+						@if (showColliderB()) {
+							<ngt-object3D [cuboidCollider]="[1, 1, 1]" #colliderB="cuboidCollider" />
+						}
+					</ngt-object3D>
+				}
+			</ng-template>
+		</ngtr-physics>
+	`,
+	imports: [NgtrPhysics, NgtrRigidBody, NgtrCuboidCollider],
+	schemas: [CUSTOM_ELEMENTS_SCHEMA],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class SolidOverlapExitScene {
+	showColliderB = signal(true);
+	showBodyB = signal(true);
+
+	onCollisionEnter = vi.fn<(payload: NgtrCollisionEnterPayload) => void>();
+	onCollisionExit = vi.fn<(payload: NgtrCollisionExitPayload) => void>();
+	onIntersectionEnter = vi.fn<(payload: NgtrIntersectionEnterPayload) => void>();
+	onIntersectionExit = vi.fn<(payload: NgtrIntersectionExitPayload) => void>();
+
+	bodyB = viewChild<NgtrRigidBody>('bodyB');
+	colliderB = viewChild<NgtrCuboidCollider>('colliderB');
+}
+
+@Component({
+	template: `
+		<ngtr-physics [options]="{ paused: true, timeStep: 1 / 60 }">
+			<ng-template>
+				<ngt-object3D
+					rigidBody="fixed"
+					[position]="[0, 0, 0]"
+					[options]="{ colliders: false }"
+					(collisionEnter)="onCollisionEnter($event)"
+					(collisionExit)="onCollisionExit($event)"
+					(intersectionEnter)="onIntersectionEnter($event)"
+					(intersectionExit)="onIntersectionExit($event)"
+				>
+					<ngt-object3D [cuboidCollider]="[1, 1, 1]" />
+				</ngt-object3D>
+				<ngt-object3D
+					rigidBody="dynamic"
+					#bodyB="rigidBody"
+					[position]="[0.5, 0, 0]"
+					[options]="{ colliders: false, gravityScale: 0 }"
+					(collisionEnter)="onCollisionEnter($event)"
+					(collisionExit)="onCollisionExit($event)"
+					(intersectionEnter)="onIntersectionEnter($event)"
+					(intersectionExit)="onIntersectionExit($event)"
+				>
+					<ngt-object3D [cuboidCollider]="[1, 1, 1]" [options]="{ sensor: true }" />
+				</ngt-object3D>
+			</ng-template>
+		</ngtr-physics>
+	`,
+	imports: [NgtrPhysics, NgtrRigidBody, NgtrCuboidCollider],
+	schemas: [CUSTOM_ELEMENTS_SCHEMA],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class SensorOverlapExitScene {
+	onCollisionEnter = vi.fn<(payload: NgtrCollisionEnterPayload) => void>();
+	onCollisionExit = vi.fn<(payload: NgtrCollisionExitPayload) => void>();
+	onIntersectionEnter = vi.fn<(payload: NgtrIntersectionEnterPayload) => void>();
+	onIntersectionExit = vi.fn<(payload: NgtrIntersectionExitPayload) => void>();
+
+	bodyB = viewChild<NgtrRigidBody>('bodyB');
 }
 
 type StepWorld = {
@@ -417,6 +513,123 @@ describe(NgtrPhysics.name, () => {
 			expect(scene.onSensorBExit).not.toHaveBeenCalled();
 			expect(scene.onUnrelatedEnter).not.toHaveBeenCalled();
 			expect(scene.onUnrelatedExit).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('collision and intersection exit separation (M7)', () => {
+		let destroyScene: (() => void) | undefined;
+
+		const getActiveCollisionPairsSize = (physics: NgtrPhysics) =>
+			(physics as unknown as { activeCollisionPairs?: Map<number, Map<number, string>> }).activeCollisionPairs
+				?.size ?? 0;
+
+		afterEach(() => {
+			destroyScene?.();
+			destroyScene = undefined;
+			vi.restoreAllMocks();
+		});
+
+		it('fires only collisionExit (not intersectionExit) when two solid bodies separate', async () => {
+			const mounted = await mountRapierScene(SolidOverlapExitScene);
+			destroyScene = mounted.destroy;
+			const scene = mounted.sceneGraphComponentRef.instance;
+
+			mounted.physics.step(1 / 60);
+			expect(scene.onCollisionEnter.mock.calls.length).toBeGreaterThan(0);
+			expect(scene.onIntersectionEnter).not.toHaveBeenCalled();
+
+			scene.bodyB()!.rigidBody()!.setTranslation({ x: 10, y: 0, z: 0 }, true);
+			mounted.physics.step(1 / 60);
+
+			expect(scene.onCollisionExit.mock.calls.length).toBeGreaterThan(0);
+			expect(scene.onIntersectionEnter).not.toHaveBeenCalled();
+			expect(scene.onIntersectionExit).not.toHaveBeenCalled();
+			expect(getActiveCollisionPairsSize(mounted.physics)).toBe(0);
+		});
+
+		it('fires only intersectionExit (not collisionExit) when a sensor and solid body separate', async () => {
+			const mounted = await mountRapierScene(SensorOverlapExitScene);
+			destroyScene = mounted.destroy;
+			const scene = mounted.sceneGraphComponentRef.instance;
+
+			mounted.physics.step(1 / 60);
+			expect(scene.onIntersectionEnter.mock.calls.length).toBeGreaterThan(0);
+			expect(scene.onCollisionEnter).not.toHaveBeenCalled();
+
+			scene.bodyB()!.rigidBody()!.setTranslation({ x: 10, y: 0, z: 0 }, true);
+			mounted.physics.step(1 / 60);
+
+			expect(scene.onIntersectionExit.mock.calls.length).toBeGreaterThan(0);
+			expect(scene.onCollisionEnter).not.toHaveBeenCalled();
+			expect(scene.onCollisionExit).not.toHaveBeenCalled();
+			expect(getActiveCollisionPairsSize(mounted.physics)).toBe(0);
+		});
+
+		it('tracks dynamic setSensor(true) toggle mid-overlap and emits collisionExit then intersectionExit on separation', async () => {
+			const mounted = await mountRapierScene(SolidOverlapExitScene);
+			destroyScene = mounted.destroy;
+			const scene = mounted.sceneGraphComponentRef.instance;
+
+			mounted.physics.step(1 / 60);
+			expect(scene.onCollisionEnter.mock.calls.length).toBeGreaterThan(0);
+			expect(scene.onIntersectionEnter).not.toHaveBeenCalled();
+
+			const bodyB = scene.bodyB()!.rigidBody()!;
+			const colliderB = scene.colliderB()!.collider()!;
+			// clear residual penetration velocity so body B remains overlapping when converted to a sensor
+			bodyB.setLinvel({ x: 0, y: 0, z: 0 }, true);
+			colliderB.setSensor(true);
+
+			// rapier emits stop for the solid contact and start for the new sensor intersection
+			mounted.physics.step(1 / 60);
+			expect(scene.onCollisionExit.mock.calls.length).toBeGreaterThan(0);
+			expect(scene.onIntersectionEnter.mock.calls.length).toBeGreaterThan(0);
+			expect(scene.onIntersectionExit).not.toHaveBeenCalled();
+
+			const collisionExitCount = scene.onCollisionExit.mock.calls.length;
+			bodyB.setTranslation({ x: 10, y: 0, z: 0 }, true);
+			mounted.physics.step(1 / 60);
+
+			expect(scene.onIntersectionExit.mock.calls.length).toBeGreaterThan(0);
+			expect(scene.onCollisionExit).toHaveBeenCalledTimes(collisionExitCount);
+		});
+
+		it('evicts activeCollisionPairs cleanly on mid-overlap child collider removal without cross-firing intersectionExit', async () => {
+			const mounted = await mountRapierScene(SolidOverlapExitScene);
+			destroyScene = mounted.destroy;
+			const scene = mounted.sceneGraphComponentRef.instance;
+
+			mounted.physics.step(1 / 60);
+			expect(scene.onCollisionEnter.mock.calls.length).toBeGreaterThan(0);
+			expect(getActiveCollisionPairsSize(mounted.physics)).toBeGreaterThan(0);
+
+			scene.showColliderB.set(false);
+			await mounted.flush();
+			// synchronous retirement must evict pairs before the next physics step drains queued stop events
+			expect(getActiveCollisionPairsSize(mounted.physics)).toBe(0);
+			mounted.physics.step(1 / 60);
+
+			expect(getActiveCollisionPairsSize(mounted.physics)).toBe(0);
+			expect(scene.onIntersectionExit).not.toHaveBeenCalled();
+		});
+
+		it('evicts activeCollisionPairs cleanly on mid-overlap parent NgtrRigidBody removal without cross-firing intersectionExit', async () => {
+			const mounted = await mountRapierScene(SolidOverlapExitScene);
+			destroyScene = mounted.destroy;
+			const scene = mounted.sceneGraphComponentRef.instance;
+
+			mounted.physics.step(1 / 60);
+			expect(scene.onCollisionEnter.mock.calls.length).toBeGreaterThan(0);
+			expect(getActiveCollisionPairsSize(mounted.physics)).toBeGreaterThan(0);
+
+			scene.showBodyB.set(false);
+			await mounted.flush();
+			// synchronous parent-body retirement must evict attached collider pairs before the next step
+			expect(getActiveCollisionPairsSize(mounted.physics)).toBe(0);
+			mounted.physics.step(1 / 60);
+
+			expect(getActiveCollisionPairsSize(mounted.physics)).toBe(0);
+			expect(scene.onIntersectionExit).not.toHaveBeenCalled();
 		});
 	});
 });
