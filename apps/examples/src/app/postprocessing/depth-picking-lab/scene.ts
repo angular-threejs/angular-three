@@ -30,9 +30,9 @@ import { NgtsGrid } from 'angular-three-soba/abstractions';
 import { NgtsOrbitControls } from 'angular-three-soba/controls';
 import * as THREE from 'three';
 
-export type Wave2StylizedMode = 'none' | 'sharpness' | 'halftone' | 'kuwahara' | 'linocut';
+export type StylizedMode = 'none' | 'sharpness' | 'halftone' | 'kuwahara' | 'linocut';
 
-export interface Wave2Telemetry {
+export interface DepthPickingTelemetry {
 	depth: number | null;
 	point: [number, number, number] | null;
 	hitpoint: [number, number, number];
@@ -60,7 +60,7 @@ const DEPTH_PILLARS: DepthPillar[] = [
 ];
 
 @Component({
-	selector: 'app-wave-2-lab-scene',
+	selector: 'app-depth-picking-lab-scene',
 	template: `
 		<ngt-color *args="['#0d111a']" attach="background" />
 		<ngt-fog *args="['#0d111a', 12, 32]" attach="fog" />
@@ -164,7 +164,7 @@ export class SceneGraph {
 		fadeDistance: 36,
 	};
 
-	stylizedMode = input.required<Wave2StylizedMode>();
+	stylizedMode = input.required<StylizedMode>();
 	spinHero = input.required<boolean>();
 
 	lensEnabled = input.required<boolean>();
@@ -195,7 +195,7 @@ export class SceneGraph {
 	autofocusBokeh = input.required<number>();
 
 	manualAction = input<{ seq: number; updateTarget: boolean } | null>(null);
-	telemetryChange = output<Wave2Telemetry>();
+	telemetryChange = output<DepthPickingTelemetry>();
 
 	protected pickedPoint = signal<[number, number, number] | null>(null);
 	private pickedDepth = signal<number | null>(null);

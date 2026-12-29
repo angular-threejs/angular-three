@@ -54,22 +54,22 @@ const routes: Routes = [
 		},
 	},
 	{
-		path: 'wave-1-lab',
-		loadComponent: () => import('./wave-1-lab/wave-1-lab'),
+		path: 'effect-group-lab',
+		loadComponent: () => import('./effect-group-lab/effect-group-lab'),
 		data: {
 			credits: {
-				title: 'pmndrs/examples — ShockWave & Wave 1 Lab',
+				title: 'pmndrs/examples — Effect Group & Composer Lab',
 				link: 'https://github.com/pmndrs/examples/tree/main/examples/shockwave',
 				class: 'text-white',
 			},
 		},
 	},
 	{
-		path: 'wave-2-lab',
-		loadComponent: () => import('./wave-2-lab/wave-2-lab'),
+		path: 'depth-picking-lab',
+		loadComponent: () => import('./depth-picking-lab/depth-picking-lab'),
 		data: {
 			credits: {
-				title: 'pmndrs/react-postprocessing — Wave 2 Lab',
+				title: 'pmndrs/react-postprocessing — Depth Picking & Stylized Lab',
 				link: 'https://github.com/pmndrs/react-postprocessing',
 				class: 'text-white',
 			},
