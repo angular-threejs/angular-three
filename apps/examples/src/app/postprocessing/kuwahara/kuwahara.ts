@@ -8,7 +8,7 @@ import {
 	TweakpanePane,
 } from 'angular-three-tweakpane';
 import { NgtCanvas } from 'angular-three/dom';
-import { injectReducedMotion, isEditableKeyboardTarget, type ShowcasePreset } from '../shared/showcase';
+import { isEditableKeyboardTarget, reducedMotion, type ShowcasePreset } from '../shared/showcase';
 import { type KuwaharaMood, KuwaharaScene } from './scene';
 
 type KuwaharaPresetId = 'fine-gouache' | 'oil-impasto' | 'palette-knife';
@@ -141,7 +141,7 @@ export default class PostprocessingKuwahara {
 	protected readonly radiusParams = { min: 1, max: 12, step: 0.5 };
 	protected readonly sectorCountParams = { min: 2, max: 8, step: 1 };
 
-	private readonly reducedMotion = injectReducedMotion();
+	private readonly reducedMotion = reducedMotion();
 
 	protected readonly folderExpanded = signal(true);
 	protected readonly enabledRev = signal(0);

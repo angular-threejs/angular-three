@@ -9,7 +9,7 @@ import {
 	TweakpanePane,
 } from 'angular-three-tweakpane';
 import { NgtCanvas } from 'angular-three/dom';
-import { injectReducedMotion, isEditableKeyboardTarget, type ShowcasePreset } from '../shared/showcase';
+import { isEditableKeyboardTarget, reducedMotion, type ShowcasePreset } from '../shared/showcase';
 import { type LinocutFocusRequest, LinocutScene } from './scene';
 
 interface LinocutPresetConfig {
@@ -165,7 +165,7 @@ export default class PostprocessingLinocut {
 	protected readonly camera = { position: [1.8, 4.9, 14.4] as [number, number, number], fov: 40 };
 	protected readonly paneExpanded = typeof window === 'undefined' ? true : window.innerWidth >= 640;
 
-	private readonly reducedMotion = injectReducedMotion();
+	private readonly reducedMotion = reducedMotion();
 	private focusSeq = 0;
 
 	protected readonly enabled = signal(true);

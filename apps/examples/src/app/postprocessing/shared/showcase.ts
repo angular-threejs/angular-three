@@ -1,4 +1,5 @@
-import { DestroyRef, inject, type Signal, signal } from '@angular/core';
+import { DestroyRef, inject, type Injector, type Signal, signal } from '@angular/core';
+import { assertInjector } from 'ngxtension/assert-injector';
 
 export interface ShowcasePreset<T> {
 	readonly id: string;
@@ -6,25 +7,27 @@ export interface ShowcasePreset<T> {
 	readonly options: T;
 }
 
-export function injectReducedMotion(): Signal<boolean> {
-	const destroyRef = inject(DestroyRef);
-	const reduced = signal(false);
+export function reducedMotion({ injector }: { injector?: Injector } = {}): Signal<boolean> {
+	return assertInjector(reducedMotion, injector, () => {
+		const destroyRef = inject(DestroyRef);
+		const reduced = signal(false);
 
-	if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+			return reduced.asReadonly();
+		}
+
+		const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+		reduced.set(query.matches);
+
+		const onChange = (event: MediaQueryListEvent) => {
+			reduced.set(event.matches);
+		};
+
+		query.addEventListener('change', onChange);
+		destroyRef.onDestroy(() => query.removeEventListener('change', onChange));
+
 		return reduced.asReadonly();
-	}
-
-	const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-	reduced.set(query.matches);
-
-	const onChange = (event: MediaQueryListEvent) => {
-		reduced.set(event.matches);
-	};
-
-	query.addEventListener('change', onChange);
-	destroyRef.onDestroy(() => query.removeEventListener('change', onChange));
-
-	return reduced.asReadonly();
+	});
 }
 
 const IGNORED_KEYBOARD_SELECTOR = 'button, input, select, textarea, a[href], [contenteditable], .tp-dfwv';

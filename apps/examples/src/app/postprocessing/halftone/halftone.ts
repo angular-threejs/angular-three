@@ -8,7 +8,7 @@ import {
 	TweakpanePane,
 } from 'angular-three-tweakpane';
 import { NgtCanvas } from 'angular-three/dom';
-import { injectReducedMotion, isEditableKeyboardTarget, type ShowcasePreset } from '../shared/showcase';
+import { isEditableKeyboardTarget, reducedMotion, type ShowcasePreset } from '../shared/showcase';
 import { type HalftonePalette, HalftoneScene } from './scene';
 
 type HalftonePresetId = 'rgb-offset' | 'moire-drift' | 'noir-matrix' | 'scanline-strip';
@@ -211,7 +211,7 @@ export default class PostprocessingHalftone {
 	protected readonly scatterParams = { min: 0, max: 1, step: 0.02 };
 	protected readonly angleParams = { min: 0, max: 180, step: 1, format: formatDegrees };
 
-	private readonly reducedMotion = injectReducedMotion();
+	private readonly reducedMotion = reducedMotion();
 
 	protected readonly folderExpanded = signal(true);
 	protected readonly enabledRev = signal(0);

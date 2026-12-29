@@ -9,7 +9,7 @@ import {
 	TweakpanePane,
 } from 'angular-three-tweakpane';
 import { NgtCanvas } from 'angular-three/dom';
-import { injectReducedMotion, isEditableKeyboardTarget, type ShowcasePreset } from '../shared/showcase';
+import { isEditableKeyboardTarget, reducedMotion, type ShowcasePreset } from '../shared/showcase';
 import { SceneGraph, type ShockWavePulseTrigger } from './scene';
 
 interface ShockWavePresetOptions {
@@ -143,7 +143,7 @@ export default class PostprocessingShockwave {
 	protected readonly paneExpanded = typeof window === 'undefined' ? true : window.innerWidth >= 640;
 	protected readonly presetOptions = PRESET_LIST_OPTIONS;
 
-	protected readonly reducedMotion = injectReducedMotion();
+	protected readonly reducedMotion = reducedMotion();
 	protected readonly presetId = signal(DEFAULT_PRESET.id);
 	protected readonly speed = signal(DEFAULT_PRESET.options.speed);
 	protected readonly maxRadius = signal(DEFAULT_PRESET.options.maxRadius);
