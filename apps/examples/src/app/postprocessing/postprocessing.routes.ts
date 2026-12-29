@@ -87,6 +87,50 @@ const routes: Routes = [
 		},
 	},
 	{
+		path: 'shockwave',
+		loadComponent: () => import('./shockwave/shockwave'),
+		data: {
+			credits: {
+				title: 'pmndrs/examples — ShockWave',
+				link: 'https://github.com/pmndrs/examples/tree/main/examples/shockwave',
+				class: 'text-white',
+			},
+		},
+	},
+	{
+		path: 'kuwahara',
+		loadComponent: () => import('./kuwahara/kuwahara'),
+		data: {
+			credits: {
+				title: 'pmndrs/examples — Kuwahara',
+				link: 'https://github.com/pmndrs/examples/tree/main/examples/kuwahara',
+				class: 'text-slate-900',
+			},
+		},
+	},
+	{
+		path: 'halftone',
+		loadComponent: () => import('./halftone/halftone'),
+		data: {
+			credits: {
+				title: 'pmndrs/examples — Halftone',
+				link: 'https://github.com/pmndrs/examples/tree/main/examples/halftone',
+				class: 'text-white',
+			},
+		},
+	},
+	{
+		path: 'linocut',
+		loadComponent: () => import('./linocut/linocut'),
+		data: {
+			credits: {
+				title: 'pmndrs/examples — Linocut',
+				link: 'https://github.com/pmndrs/examples/tree/main/examples/linocut',
+				class: 'text-slate-900',
+			},
+		},
+	},
+	{
 		path: '',
 		redirectTo: 'basic',
 		pathMatch: 'full',
