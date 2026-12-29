@@ -1,6 +1,14 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import {
+	CUSTOM_ELEMENTS_SCHEMA,
+	ChangeDetectionStrategy,
+	Component,
+	effect,
+	inject,
+	signal,
+	viewChild,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NgtArgs } from 'angular-three';
+import { NgtArgs, NgtPortal, NgtPortalState, injectStore } from 'angular-three';
 import {
 	BlendFunction,
 	CopyPass,
@@ -464,6 +472,381 @@ describe('NgtpEffectComposer', () => {
 
 			expect(setSizeSpy).toHaveBeenCalledTimes(1);
 			expect(setSizeSpy).toHaveBeenCalledWith(800, 600);
+		});
+
+		it('syncs gl pixel ratio and size before composer.setSize on out-of-order DPR drop (1 -> 0.1) and recovery (0.1 -> 1)', () => {
+			const events: string[] = [];
+
+			@Component({
+				template: `
+					<ngtp-effect-composer #composer />
+				`,
+				imports: [NgtpEffectComposer],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class AdaptiveHostScene {
+				private store = injectStore();
+				perfFactor = signal(1);
+				composer = viewChild.required<NgtpEffectComposer>('composer');
+
+				constructor() {
+					effect(() => {
+						const factor = this.perfFactor();
+						const { setDpr, viewport, gl } = this.store.snapshot;
+						const nextDpr = factor * viewport.initialDpr;
+						events.push(`host.setDpr(${nextDpr},glPrBefore=${gl.getPixelRatio()})`);
+						setDpr(nextDpr);
+					});
+				}
+			}
+
+			const { fixture, sceneGraphComponentRef, store } = createPostprocessingTestBed(AdaptiveHostScene, {
+				mockCanvasOptions: { width: 800, height: 600 },
+			});
+
+			const gl = store.snapshot.gl;
+			const composer = sceneGraphComponentRef.instance.composer().effectComposer();
+			const drawingBuffer = new THREE.Vector2();
+
+			const origSetPixelRatio = gl.setPixelRatio.bind(gl);
+			vi.spyOn(gl, 'setPixelRatio').mockImplementation((value: number) => {
+				events.push(`gl.setPixelRatio(${value})`);
+				origSetPixelRatio(value);
+			});
+
+			const origGlSetSize = gl.setSize.bind(gl);
+			vi.spyOn(gl, 'setSize').mockImplementation((width: number, height: number, updateStyle?: boolean) => {
+				events.push(`gl.setSize(${width},${height},${String(updateStyle)})`);
+				origGlSetSize(width, height, updateStyle);
+			});
+
+			const origComposerSetSize = composer.setSize.bind(composer);
+			vi.spyOn(composer, 'setSize').mockImplementation((width: number, height: number, updateStyle?: boolean) => {
+				gl.getDrawingBufferSize(drawingBuffer);
+				events.push(
+					`composer.setSize(${width},${height},pr=${gl.getPixelRatio()},buf=${drawingBuffer.width}x${drawingBuffer.height})`,
+				);
+				origComposerSetSize(width, height, updateStyle);
+			});
+
+			const originalInvalidate = store.snapshot.invalidate;
+			const invalidateSpy = vi.fn((...args: Parameters<typeof originalInvalidate>) =>
+				originalInvalidate(...args),
+			);
+			store.update({ invalidate: invalidateSpy });
+
+			// Drop DPR out of order (1 -> 0.1): AdaptiveHostScene effect runs after store.ts and before child composer
+			events.length = 0;
+			invalidateSpy.mockClear();
+
+			sceneGraphComponentRef.instance.perfFactor.set(0.1);
+			fixture.detectChanges();
+
+			const hostDropIdx = events.indexOf('host.setDpr(0.1,glPrBefore=1)');
+			const setPrDropIdx = events.indexOf('gl.setPixelRatio(0.1)');
+			const glSizeDropIdx = events.indexOf('gl.setSize(800,600,true)');
+			const composerDropIdx = events.indexOf('composer.setSize(800,600,pr=0.1,buf=80x60)');
+			expect(hostDropIdx).toBeGreaterThanOrEqual(0);
+			expect(setPrDropIdx).toBeGreaterThan(hostDropIdx);
+			expect(glSizeDropIdx).toBeGreaterThan(setPrDropIdx);
+			expect(composerDropIdx).toBeGreaterThan(glSizeDropIdx);
+			expect(composer.inputBuffer.width).toBe(80);
+			expect(composer.inputBuffer.height).toBe(60);
+			expect(composer.outputBuffer.width).toBe(80);
+			expect(composer.outputBuffer.height).toBe(60);
+			expect(invalidateSpy).toHaveBeenCalled();
+
+			// Subsequent flush lets store.ts catch up idempotently without shrinking/corrupting FBOs
+			TestBed.flushEffects();
+			fixture.detectChanges();
+			expect(gl.getPixelRatio()).toBe(0.1);
+			expect(composer.inputBuffer.width).toBe(80);
+			expect(composer.inputBuffer.height).toBe(60);
+
+			// Recover DPR out of order (0.1 -> 1): composer must restore full 800x600 FBOs
+			events.length = 0;
+			invalidateSpy.mockClear();
+
+			sceneGraphComponentRef.instance.perfFactor.set(1);
+			fixture.detectChanges();
+
+			const hostRecoverIdx = events.indexOf('host.setDpr(1,glPrBefore=0.1)');
+			const setPrRecoverIdx = events.indexOf('gl.setPixelRatio(1)');
+			const glSizeRecoverIdx = events.indexOf('gl.setSize(800,600,true)');
+			const composerRecoverIdx = events.indexOf('composer.setSize(800,600,pr=1,buf=800x600)');
+			expect(hostRecoverIdx).toBeGreaterThanOrEqual(0);
+			expect(setPrRecoverIdx).toBeGreaterThan(hostRecoverIdx);
+			expect(glSizeRecoverIdx).toBeGreaterThan(setPrRecoverIdx);
+			expect(composerRecoverIdx).toBeGreaterThan(glSizeRecoverIdx);
+			expect(composer.inputBuffer.width).toBe(800);
+			expect(composer.inputBuffer.height).toBe(600);
+			expect(composer.outputBuffer.width).toBe(800);
+			expect(composer.outputBuffer.height).toBe(600);
+			expect(invalidateSpy).toHaveBeenCalled();
+
+			TestBed.flushEffects();
+			fixture.detectChanges();
+			expect(gl.getPixelRatio()).toBe(1);
+			expect(composer.inputBuffer.width).toBe(800);
+			expect(composer.inputBuffer.height).toBe(600);
+			expect(composer.outputBuffer.width).toBe(800);
+			expect(composer.outputBuffer.height).toBe(600);
+		});
+
+		it('skips redundant gl.setPixelRatio and gl.setSize when store.ts already synced gl before composer resize', () => {
+			@Component({
+				template: `
+					<ngtp-effect-composer #composer />
+				`,
+				imports: [NgtpEffectComposer],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class HostScene {
+				composer = viewChild.required<NgtpEffectComposer>('composer');
+			}
+
+			const { fixture, sceneGraphComponentRef, store } = createPostprocessingTestBed(HostScene, {
+				mockCanvasOptions: { width: 800, height: 600 },
+			});
+
+			const gl = store.snapshot.gl;
+			const composer = sceneGraphComponentRef.instance.composer().effectComposer();
+			const setPixelRatioSpy = vi.spyOn(gl, 'setPixelRatio');
+			const glSetSizeSpy = vi.spyOn(gl, 'setSize');
+			const composerSetSizeSpy = vi.spyOn(composer, 'setSize');
+			const originalInvalidate = store.snapshot.invalidate;
+			const invalidateSpy = vi.fn((...args: Parameters<typeof originalInvalidate>) =>
+				originalInvalidate(...args),
+			);
+			store.update({ invalidate: invalidateSpy });
+			setPixelRatioSpy.mockClear();
+			glSetSizeSpy.mockClear();
+			composerSetSizeSpy.mockClear();
+			invalidateSpy.mockClear();
+
+			store.snapshot.setDpr(2);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			// store.ts runs once and syncs gl; composer observes gl already synced and does not repeat gl calls
+			expect(setPixelRatioSpy).toHaveBeenCalledTimes(1);
+			expect(setPixelRatioSpy).toHaveBeenCalledWith(2);
+			const styleSyncCalls = glSetSizeSpy.mock.calls.filter(([, , updateStyle]) => updateStyle === true);
+			expect(styleSyncCalls).toHaveLength(1);
+			expect(composerSetSizeSpy).toHaveBeenCalledTimes(1);
+			expect(composerSetSizeSpy).toHaveBeenCalledWith(800, 600);
+			expect(composer.inputBuffer.width).toBe(1600);
+			expect(composer.inputBuffer.height).toBe(1200);
+			expect(invalidateSpy).toHaveBeenCalled();
+		});
+
+		it('syncs out-of-order logical size changes with updateStyle=false for non-HTMLCanvasElement', () => {
+			@Component({
+				template: `
+					<ngtp-effect-composer #composer />
+				`,
+				imports: [NgtpEffectComposer],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class ResizeHostScene {
+				private store = injectStore();
+				nextSize = signal<{ width: number; height: number } | null>(null);
+				composer = viewChild.required<NgtpEffectComposer>('composer');
+
+				constructor() {
+					effect(() => {
+						const next = this.nextSize();
+						if (next) {
+							this.store.snapshot.setSize(next.width, next.height);
+						}
+					});
+				}
+			}
+
+			const { fixture, sceneGraphComponentRef, store } = createPostprocessingTestBed(ResizeHostScene, {
+				mockCanvasOptions: { width: 800, height: 600 },
+			});
+
+			const gl = store.snapshot.gl;
+			const composer = sceneGraphComponentRef.instance.composer().effectComposer();
+			const originalDomElement = gl.domElement;
+			const events: string[] = [];
+
+			const origSetPixelRatio = gl.setPixelRatio.bind(gl);
+			vi.spyOn(gl, 'setPixelRatio').mockImplementation((value: number) => {
+				events.push(`gl.setPixelRatio(${value})`);
+				origSetPixelRatio(value);
+			});
+
+			const origGlSetSize = gl.setSize.bind(gl);
+			vi.spyOn(gl, 'setSize').mockImplementation((width: number, height: number, updateStyle?: boolean) => {
+				events.push(`gl.setSize(${width},${height},${String(updateStyle)})`);
+				origGlSetSize(width, height, updateStyle);
+			});
+
+			const origComposerSetSize = composer.setSize.bind(composer);
+			vi.spyOn(composer, 'setSize').mockImplementation((width: number, height: number, updateStyle?: boolean) => {
+				events.push(`composer.setSize(${width},${height})`);
+				origComposerSetSize(width, height, updateStyle);
+			});
+
+			try {
+				Object.defineProperty(gl, 'domElement', {
+					value: {} as HTMLCanvasElement,
+					configurable: true,
+				});
+
+				events.length = 0;
+				sceneGraphComponentRef.instance.nextSize.set({ width: 640, height: 480 });
+				fixture.detectChanges();
+
+				const composerIdx = events.indexOf('composer.setSize(640,480)');
+				expect(composerIdx).toBeGreaterThan(0);
+				const beforeComposer = events.slice(0, composerIdx);
+				expect(beforeComposer).toEqual(['gl.setSize(640,480,false)']);
+				expect(composer.inputBuffer.width).toBe(640);
+				expect(composer.inputBuffer.height).toBe(480);
+			} finally {
+				Object.defineProperty(gl, 'domElement', {
+					value: originalDomElement,
+					configurable: true,
+				});
+			}
+		});
+
+		it('does not call gl.setPixelRatio or gl.setSize directly or via composer.setSize while WebXR is presenting', () => {
+			@Component({
+				template: `
+					<ngtp-effect-composer #composer />
+				`,
+				imports: [NgtpEffectComposer],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class XrHostScene {
+				private store = injectStore();
+				nextUpdate = signal<{ dpr: number; width: number; height: number } | null>(null);
+				composer = viewChild.required<NgtpEffectComposer>('composer');
+
+				constructor() {
+					effect(() => {
+						const update = this.nextUpdate();
+						if (update) {
+							this.store.snapshot.setDpr(update.dpr);
+							this.store.snapshot.setSize(update.width, update.height);
+						}
+					});
+				}
+			}
+
+			const { fixture, sceneGraphComponentRef, store } = createPostprocessingTestBed(XrHostScene, {
+				mockCanvasOptions: { width: 800, height: 600 },
+			});
+
+			const gl = store.snapshot.gl;
+			const composer = sceneGraphComponentRef.instance.composer().effectComposer();
+			const originalPresenting = gl.xr.isPresenting;
+			const events: string[] = [];
+
+			const origSetPixelRatio = gl.setPixelRatio.bind(gl);
+			vi.spyOn(gl, 'setPixelRatio').mockImplementation((value: number) => {
+				events.push(`gl.setPixelRatio(${value})`);
+				origSetPixelRatio(value);
+			});
+
+			const origGlSetSize = gl.setSize.bind(gl);
+			vi.spyOn(gl, 'setSize').mockImplementation((width: number, height: number, updateStyle?: boolean) => {
+				events.push(`gl.setSize(${width},${height},${String(updateStyle)})`);
+				origGlSetSize(width, height, updateStyle);
+			});
+
+			const origComposerSetSize = composer.setSize.bind(composer);
+			vi.spyOn(composer, 'setSize').mockImplementation((width: number, height: number, updateStyle?: boolean) => {
+				events.push(`composer.setSize:start(${width},${height},pr=${gl.getPixelRatio()})`);
+				origComposerSetSize(width, height, updateStyle);
+				events.push(`composer.setSize:end(${width},${height})`);
+			});
+
+			const originalInvalidate = store.snapshot.invalidate;
+			const invalidateSpy = vi.fn((...args: Parameters<typeof originalInvalidate>) =>
+				originalInvalidate(...args),
+			);
+			store.update({ invalidate: invalidateSpy });
+
+			try {
+				gl.xr.isPresenting = true;
+				events.length = 0;
+				invalidateSpy.mockClear();
+
+				sceneGraphComponentRef.instance.nextUpdate.set({ dpr: 0.5, width: 640, height: 480 });
+				fixture.detectChanges();
+
+				const composerStartIdx = events.indexOf('composer.setSize:start(800,600,pr=1)');
+				const composerEndIdx = events.indexOf('composer.setSize:end(800,600)');
+				expect(composerStartIdx).toBe(0);
+				expect(composerEndIdx).toBe(1);
+				expect(invalidateSpy).toHaveBeenCalled();
+			} finally {
+				gl.xr.isPresenting = originalPresenting;
+			}
+		});
+
+		it('does not overwrite root renderer pixel ratio or size when a portal composer has local viewport.dpr and size overrides', () => {
+			@Component({
+				template: `
+					<ngt-group #portalContainer />
+					@if (showPortal()) {
+						<ngt-portal [container]="portalContainer" [state]="portalState()">
+							<ng-template portalContent>
+								<ngtp-effect-composer #portalComposer />
+							</ng-template>
+						</ngt-portal>
+					}
+				`,
+				imports: [NgtPortal, NgtpEffectComposer],
+				schemas: [CUSTOM_ELEMENTS_SCHEMA],
+				changeDetection: ChangeDetectionStrategy.OnPush,
+			})
+			class PortalHostScene {
+				showPortal = signal(false);
+				portalState = signal<Partial<NgtPortalState>>({});
+				portalComposer = viewChild<NgtpEffectComposer>('portalComposer');
+			}
+
+			const { fixture, sceneGraphComponentRef, store } = createPostprocessingTestBed(PortalHostScene, {
+				mockCanvasOptions: { width: 800, height: 600 },
+			});
+
+			store.snapshot.setDpr(2);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			const gl = store.snapshot.gl;
+			expect(gl.getPixelRatio()).toBe(2);
+
+			const setPixelRatioSpy = vi.spyOn(gl, 'setPixelRatio');
+			const glSetSizeSpy = vi.spyOn(gl, 'setSize');
+			setPixelRatioSpy.mockClear();
+			glSetSizeSpy.mockClear();
+
+			sceneGraphComponentRef.instance.portalState.set({
+				size: { width: 256, height: 128, top: 0, left: 0 },
+				viewport: { ...store.snapshot.viewport, dpr: 0.5 },
+			});
+			sceneGraphComponentRef.instance.showPortal.set(true);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
+			const glSize = gl.getSize(new THREE.Vector2());
+			expect(sceneGraphComponentRef.instance.portalComposer()).toBeDefined();
+			expect(gl.getPixelRatio()).toBe(2);
+			expect(glSize.width).toBe(800);
+			expect(glSize.height).toBe(600);
+			expect(setPixelRatioSpy).not.toHaveBeenCalled();
+			expect(glSetSizeSpy).not.toHaveBeenCalled();
 		});
 	});
 
