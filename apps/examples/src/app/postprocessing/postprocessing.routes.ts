@@ -65,6 +65,17 @@ const routes: Routes = [
 		},
 	},
 	{
+		path: 'wave-2-lab',
+		loadComponent: () => import('./wave-2-lab/wave-2-lab'),
+		data: {
+			credits: {
+				title: 'pmndrs/react-postprocessing — Wave 2 Lab',
+				link: 'https://github.com/pmndrs/react-postprocessing',
+				class: 'text-white',
+			},
+		},
+	},
+	{
 		path: 'lensflare',
 		loadComponent: () => import('./lensflare/lensflare'),
 		data: {
