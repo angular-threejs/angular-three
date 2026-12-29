@@ -475,6 +475,7 @@ export class NgtrAnyCollider {
 		const entry = this.createdCollider;
 		this.createdCollider = null;
 		if (!entry) return;
+		this.physics.cleanupColliderPairs?.(entry.collider.handle);
 		const world = peekWorld(entry.worldSingleton);
 		if (world && world.getCollider(entry.collider.handle) === entry.collider) {
 			world.removeCollider(entry.collider, true);
@@ -1104,6 +1105,12 @@ export class NgtrRigidBody {
 		deleteRigidBodyInteractionGroups(entry.body);
 		const world = peekWorld(entry.worldSingleton);
 		if (world && world.getRigidBody(entry.body.handle) === entry.body) {
+			for (let i = 0; i < entry.body.numColliders(); i++) {
+				const handle = entry.body.collider(i)?.handle;
+				if (handle !== undefined) {
+					this.physics.cleanupColliderPairs?.(handle);
+				}
+			}
 			world.removeRigidBody(entry.body);
 		}
 	}

@@ -314,7 +314,7 @@ import { NgtrInstancedRigidBodies } from 'angular-three-rapier';
 @Component({
 	template: `
 		<ngt-object3D [instancedRigidBodies]="instances">
-			<ngt-instanced-mesh [count]="instances.length" castShadow>
+			<ngt-instanced-mesh *args="[undefined, undefined, instances.length]" castShadow>
 				<ngt-sphere-geometry *args="[0.5]" />
 				<ngt-mesh-standard-material color="orange" />
 			</ngt-instanced-mesh>
@@ -323,6 +323,35 @@ import { NgtrInstancedRigidBodies } from 'angular-three-rapier';
 	imports: [NgtrInstancedRigidBodies, NgtArgs],
 })
 export class Spheres {
+	instances = Array.from({ length: 100 }, (_, i) => ({
+		key: i,
+		position: [Math.random() * 10, Math.random() * 10, 0] as [number, number, number],
+	}));
+}
+```
+
+To provide custom per-instance colliders, use `<ng-template instancedColliders>`:
+
+```typescript
+import { NgtArgs } from 'angular-three';
+import { NgtrBallCollider, NgtrInstancedColliders, NgtrInstancedRigidBodies } from 'angular-three-rapier';
+
+@Component({
+	template: `
+		<ngt-object3D [instancedRigidBodies]="instances" [options]="{ colliders: false }">
+			<ngt-instanced-mesh *args="[undefined, undefined, instances.length]" castShadow>
+				<ngt-sphere-geometry *args="[0.5]" />
+				<ngt-mesh-standard-material color="orange" />
+			</ngt-instanced-mesh>
+
+			<ng-template instancedColliders let-instance let-index="index">
+				<ngt-object3D [ballCollider]="[0.5]" [name]="'collider-' + instance.key + '-' + index" />
+			</ng-template>
+		</ngt-object3D>
+	`,
+	imports: [NgtrInstancedRigidBodies, NgtrInstancedColliders, NgtrBallCollider, NgtArgs],
+})
+export class CustomColliderSpheres {
 	instances = Array.from({ length: 100 }, (_, i) => ({
 		key: i,
 		position: [Math.random() * 10, Math.random() * 10, 0] as [number, number, number],

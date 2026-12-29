@@ -36,6 +36,69 @@ import { createSingletonProxy, rapierQuaternionToQuaternion } from './utils';
 
 const _parentQuat = new THREE.Quaternion();
 
+type NgtrCollisionPairKind = 'collision' | 'intersection';
+
+function recordCollisionPair(
+	map: Map<ColliderHandle, Map<ColliderHandle, NgtrCollisionPairKind>>,
+	h1: ColliderHandle,
+	h2: ColliderHandle,
+	kind: NgtrCollisionPairKind,
+) {
+	let m1 = map.get(h1);
+	if (!m1) {
+		m1 = new Map();
+		map.set(h1, m1);
+	}
+	m1.set(h2, kind);
+
+	let m2 = map.get(h2);
+	if (!m2) {
+		m2 = new Map();
+		map.set(h2, m2);
+	}
+	m2.set(h1, kind);
+}
+
+function consumeCollisionPair(
+	map: Map<ColliderHandle, Map<ColliderHandle, NgtrCollisionPairKind>>,
+	h1: ColliderHandle,
+	h2: ColliderHandle,
+): NgtrCollisionPairKind | undefined {
+	const m1 = map.get(h1);
+	const kind = m1?.get(h2);
+
+	if (m1) {
+		m1.delete(h2);
+		if (m1.size === 0) map.delete(h1);
+	}
+
+	const m2 = map.get(h2);
+	if (m2) {
+		m2.delete(h1);
+		if (m2.size === 0) map.delete(h2);
+	}
+
+	return kind;
+}
+
+function evictColliderPairs(
+	map: Map<ColliderHandle, Map<ColliderHandle, NgtrCollisionPairKind>>,
+	handle: ColliderHandle,
+) {
+	const peers = map.get(handle);
+	if (!peers) return;
+
+	for (const peerHandle of peers.keys()) {
+		const peerMap = map.get(peerHandle);
+		if (peerMap) {
+			peerMap.delete(handle);
+			if (peerMap.size === 0) map.delete(peerHandle);
+		}
+	}
+
+	map.delete(handle);
+}
+
 const defaultOptions: NgtrPhysicsOptions = {
 	gravity: [0, -9.81, 0],
 	allowedLinearError: 0.001,
@@ -202,6 +265,7 @@ export class NgtrPhysics {
 	};
 
 	private allocatedEventQueue: EventQueue | null = null;
+	private activeCollisionPairs?: Map<ColliderHandle, Map<ColliderHandle, NgtrCollisionPairKind>>;
 
 	private eventQueue(): EventQueue | null {
 		if (!this.rapier()) return null;
@@ -230,6 +294,8 @@ export class NgtrPhysics {
 		});
 
 		inject(DestroyRef).onDestroy(() => {
+			this.activeCollisionPairs?.clear();
+
 			if (this.allocatedEventQueue) {
 				this.allocatedEventQueue.free();
 				this.allocatedEventQueue = null;
@@ -241,6 +307,11 @@ export class NgtrPhysics {
 				world.reset();
 			}
 		});
+	}
+
+	/** @internal */
+	cleanupColliderPairs(handle: ColliderHandle): void {
+		if (this.activeCollisionPairs) evictColliderPairs(this.activeCollisionPairs, handle);
 	}
 
 	/**
@@ -408,10 +479,37 @@ export class NgtrPhysics {
 		});
 
 		eventQueue.drainCollisionEvents((handle1, handle2, started) => {
+			const activeCollisionPairs = (this.activeCollisionPairs ??= new Map());
+
+			if (!started) {
+				const pairKind = consumeCollisionPair(activeCollisionPairs, handle1, handle2);
+				if (!pairKind) return;
+
+				const source1 = this.getSourceFromColliderHandle(handle1);
+				const source2 = this.getSourceFromColliderHandle(handle2);
+				if (!source1?.collider.object || !source2?.collider.object) {
+					return;
+				}
+
+				const collisionPayload1 = this.getCollisionPayloadFromSource(source1, source2);
+				const collisionPayload2 = this.getCollisionPayloadFromSource(source2, source1);
+
+				if (pairKind === 'collision') {
+					source1.rigidBody.events?.onCollisionExit?.(collisionPayload1);
+					source2.rigidBody.events?.onCollisionExit?.(collisionPayload2);
+					source1.collider.events?.onCollisionExit?.(collisionPayload1);
+					source2.collider.events?.onCollisionExit?.(collisionPayload2);
+				} else {
+					source1.rigidBody.events?.onIntersectionExit?.(collisionPayload1);
+					source2.rigidBody.events?.onIntersectionExit?.(collisionPayload2);
+					source1.collider.events?.onIntersectionExit?.(collisionPayload1);
+					source2.collider.events?.onIntersectionExit?.(collisionPayload2);
+				}
+				return;
+			}
+
 			const source1 = this.getSourceFromColliderHandle(handle1);
 			const source2 = this.getSourceFromColliderHandle(handle2);
-
-			// Collision Events
 			if (!source1?.collider.object || !source2?.collider.object) {
 				return;
 			}
@@ -419,36 +517,24 @@ export class NgtrPhysics {
 			const collisionPayload1 = this.getCollisionPayloadFromSource(source1, source2);
 			const collisionPayload2 = this.getCollisionPayloadFromSource(source2, source1);
 
-			if (started) {
+			if (world.intersectionPair(source1.collider.object, source2.collider.object)) {
+				recordCollisionPair(activeCollisionPairs, handle1, handle2, 'intersection');
+				source1.rigidBody.events?.onIntersectionEnter?.(collisionPayload1);
+				source2.rigidBody.events?.onIntersectionEnter?.(collisionPayload2);
+				source1.collider.events?.onIntersectionEnter?.(collisionPayload1);
+				source2.collider.events?.onIntersectionEnter?.(collisionPayload2);
+			} else {
+				let recorded = false;
 				world.contactPair(source1.collider.object, source2.collider.object, (manifold, flipped) => {
-					/* RigidBody events */
+					if (!recorded) {
+						recordCollisionPair(activeCollisionPairs, handle1, handle2, 'collision');
+						recorded = true;
+					}
 					source1.rigidBody.events?.onCollisionEnter?.({ ...collisionPayload1, manifold, flipped });
 					source2.rigidBody.events?.onCollisionEnter?.({ ...collisionPayload2, manifold, flipped });
-
-					/* Collider events */
 					source1.collider.events?.onCollisionEnter?.({ ...collisionPayload1, manifold, flipped });
 					source2.collider.events?.onCollisionEnter?.({ ...collisionPayload2, manifold, flipped });
 				});
-			} else {
-				source1.rigidBody.events?.onCollisionExit?.(collisionPayload1);
-				source2.rigidBody.events?.onCollisionExit?.(collisionPayload2);
-				source1.collider.events?.onCollisionExit?.(collisionPayload1);
-				source2.collider.events?.onCollisionExit?.(collisionPayload2);
-			}
-
-			// Sensor Intersections
-			if (started) {
-				if (world.intersectionPair(source1.collider.object, source2.collider.object)) {
-					source1.rigidBody.events?.onIntersectionEnter?.(collisionPayload1);
-					source2.rigidBody.events?.onIntersectionEnter?.(collisionPayload2);
-					source1.collider.events?.onIntersectionEnter?.(collisionPayload1);
-					source2.collider.events?.onIntersectionEnter?.(collisionPayload2);
-				}
-			} else {
-				source1.rigidBody.events?.onIntersectionExit?.(collisionPayload1);
-				source2.rigidBody.events?.onIntersectionExit?.(collisionPayload2);
-				source1.collider.events?.onIntersectionExit?.(collisionPayload1);
-				source2.collider.events?.onIntersectionExit?.(collisionPayload2);
 			}
 		});
 

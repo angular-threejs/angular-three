@@ -1,12 +1,16 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	contentChild,
 	CUSTOM_ELEMENTS_SCHEMA,
+	Directive,
 	effect,
 	ElementRef,
 	inject,
 	input,
+	TemplateRef,
 	viewChild,
 	viewChildren,
 } from '@angular/core';
@@ -50,7 +54,35 @@ export interface NgtrInstancedRigidBodyOptions {
 	/** Custom user data attached to this instance */
 	userData?: NgtThreeElements['ngt-object3D']['userData'];
 	/** Physics options specific to this instance */
-	options?: NgtrRigidBodyOptions;
+	options?: Partial<NgtrRigidBodyOptions>;
+}
+
+export interface NgtrInstancedCollidersContext {
+	$implicit: NgtrInstancedRigidBodyOptions;
+	index: number;
+}
+
+/**
+ * Directive for providing custom per-instance colliders inside `NgtrInstancedRigidBodies`.
+ *
+ * @example
+ * ```html
+ * <ngt-object3D [instancedRigidBodies]="instances" [options]="{ colliders: false }">
+ *     <ngt-instanced-mesh *args="[undefined, undefined, instances.length]">
+ *         <ngt-sphere-geometry *args="[0.5]" />
+ *         <ngt-mesh-standard-material color="orange" />
+ *     </ngt-instanced-mesh>
+ *     <ng-template instancedColliders let-instance let-index="index">
+ *         <ngt-object3D [ballCollider]="[0.5]" />
+ *     </ng-template>
+ * </ngt-object3D>
+ * ```
+ */
+@Directive({ selector: 'ng-template[instancedColliders]' })
+export class NgtrInstancedColliders {
+	static ngTemplateContextGuard(_dir: NgtrInstancedColliders, _ctx: unknown): _ctx is NgtrInstancedCollidersContext {
+		return true;
+	}
 }
 
 /**
@@ -85,7 +117,7 @@ export interface NgtrInstancedRigidBodyOptions {
 			<ng-content />
 		</ngt-object3D>
 
-		@for (instance of instancesOptions(); track instance.key) {
+		@for (instance of instancesOptions(); track instance.trackKey) {
 			<ngt-object3D
 				[rigidBody]="instance.type"
 				[options]="instance.options"
@@ -94,27 +126,35 @@ export interface NgtrInstancedRigidBodyOptions {
 				[scale]="instance.scale"
 				[quaternion]="instance.quaternion"
 				[userData]="instance.userData"
-				[name]="instance.key + '-instanced-rigid-body-' + $index"
+				[name]="instance.raw.key + '-instanced-rigid-body-' + $index"
 			>
-				<ng-content select="[data-colliders]" />
-
-				@for (childColliderOption of childColliderOptions(); track $index) {
-					<ngt-object3D
-						ngtrAutoCollider
-						[collider]="childColliderOption.shape"
-						[args]="childColliderOption.args"
-						[position]="childColliderOption.position"
-						[rotation]="childColliderOption.rotation"
-						[scale]="childColliderOption.scale"
-						[name]="objectRef.nativeElement.name + '-instanced-collider-' + $index"
+				@if (colliderTemplate(); as tpl) {
+					<ng-container
+						[ngTemplateOutlet]="tpl"
+						ngTemplateOutletInjector="outlet"
+						[ngTemplateOutletContext]="{ $implicit: instance.raw, index: $index }"
 					/>
+				}
+
+				@if (instance.options.colliders !== false) {
+					@for (childColliderOption of childColliderOptions(); track $index) {
+						<ngt-object3D
+							ngtrAutoCollider
+							[collider]="childColliderOption.shape"
+							[args]="childColliderOption.args"
+							[position]="childColliderOption.position"
+							[rotation]="childColliderOption.rotation"
+							[scale]="childColliderOption.scale"
+							[name]="objectRef.nativeElement.name + '-instanced-collider-' + $index"
+						/>
+					}
 				}
 			</ngt-object3D>
 		}
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [NgtrRigidBody, NgtrAnyCollider, NgtrAutoCollider],
+	imports: [NgTemplateOutlet, NgtrRigidBody, NgtrAnyCollider, NgtrAutoCollider],
 })
 export class NgtrInstancedRigidBodies {
 	position = input<NgtVector3>([0, 0, 0]);
@@ -154,6 +194,7 @@ export class NgtrInstancedRigidBodies {
 	});
 
 	private instanceWrapperRef = viewChild.required<ElementRef<THREE.Object3D>>('instanceWrapper');
+	protected colliderTemplate = contentChild(NgtrInstancedColliders, { read: TemplateRef });
 	rigidBodyRefs = viewChildren(NgtrRigidBody);
 
 	private physics = inject(NgtrPhysics);
@@ -180,33 +221,33 @@ export class NgtrInstancedRigidBodies {
 	protected instancesOptions = computed(() => {
 		const [instances, options, instancedMesh] = [this.instances(), this.options(), this.instancedMesh()];
 		if (!instancedMesh) return [];
-		return instances.map(
-			(instance, index) =>
-				({
-					...instance,
-					options: {
-						...options,
-						...(instance.options || {}),
-						transformState: (state) => {
-							return {
-								...state,
-								getMatrix: (matrix) => {
-									instancedMesh.getMatrixAt(index, matrix);
-									return matrix;
-								},
-								setMatrix: (matrix) => {
-									instancedMesh.setMatrixAt(index, matrix);
-									instancedMesh.instanceMatrix.needsUpdate = true;
-								},
-								meshType: 'instancedMesh',
-							} as NgtrRigidBodyState;
+		return instances.map((instance, index) => {
+			const mergedOptions: Partial<NgtrRigidBodyOptions> = {
+				...options,
+				...(instance.options || {}),
+				transformState: (state) => {
+					return {
+						...state,
+						getMatrix: (matrix) => {
+							instancedMesh.getMatrixAt(index, matrix);
+							return matrix;
 						},
-					},
-					key: `${instance.key}-${index}` + `${instancedMesh?.uuid || ''}`,
-				}) as Omit<NgtrInstancedRigidBodyOptions, 'options'> & {
-					options: Partial<NgtrRigidBodyOptions>;
+						setMatrix: (matrix) => {
+							instancedMesh.setMatrixAt(index, matrix);
+							instancedMesh.instanceMatrix.needsUpdate = true;
+						},
+						meshType: 'instancedMesh',
+					} as NgtrRigidBodyState;
 				},
-		);
+			};
+
+			return {
+				...instance,
+				raw: instance,
+				trackKey: `${typeof instance.key}:${instance.key}-${index}-${instancedMesh.uuid}`,
+				options: mergedOptions,
+			};
+		});
 	});
 
 	protected childColliderOptions = computed(() => {
@@ -228,7 +269,13 @@ export class NgtrInstancedRigidBodies {
 		const [parent] = [objectInstanceState.parent(), objectInstanceState.nonObjects(), this.instancedMesh()];
 		if (!parent || !is.three<THREE.Object3D>(parent, 'isObject3D')) return [];
 
-		return createColliderGeometryEntries(this.objectRef.nativeElement, effectiveColliders, this.includeInvisible());
+		const includeInvisible = this.includeInvisible();
+		if (!includeInvisible && !this.objectRef.nativeElement.visible) return [];
+
+		const instanceWrapper = this.instanceWrapperRef().nativeElement;
+		if (!instanceWrapper) return [];
+
+		return createColliderGeometryEntries(instanceWrapper, effectiveColliders, includeInvisible);
 	});
 
 	constructor() {
