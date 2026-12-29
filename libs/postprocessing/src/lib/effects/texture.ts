@@ -7,11 +7,11 @@ import {
 	input,
 	untracked,
 } from '@angular/core';
-import { NgtArgs, injectStore, loaderResource, omit, pick } from 'angular-three';
+import { NgtArgs, loaderResource, pick } from 'angular-three';
 import { TextureEffect } from 'postprocessing';
 import * as THREE from 'three';
 
-export type TextureOptions = Omit<ConstructorParameters<typeof TextureEffect>[0], 'texture'> & {
+export type TextureOptions = Omit<NonNullable<ConstructorParameters<typeof TextureEffect>[0]>, 'texture'> & {
 	texture?: THREE.Texture;
 	textureSrc?: string;
 	opacity?: number;
@@ -20,7 +20,7 @@ export type TextureOptions = Omit<ConstructorParameters<typeof TextureEffect>[0]
 @Component({
 	selector: 'ngtp-texture',
 	template: `
-		<ngt-primitive *args="[effect()]" />
+		<ngt-primitive *args="[effect()]" [parameters]="parameters()" />
 	`,
 	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -31,10 +31,6 @@ export class NgtpTexture {
 
 	private textureSrc = pick(this.options, 'textureSrc');
 	private texture = pick(this.options, 'texture');
-	private opacity = pick(this.options, 'opacity');
-	private ctorOptions = omit(this.options, ['textureSrc', 'texture', 'opacity']);
-
-	private store = injectStore();
 
 	private loadedTexture = loaderResource(
 		() => THREE.TextureLoader,
@@ -55,38 +51,27 @@ export class NgtpTexture {
 		if (!this.hasTexture()) return null;
 		const t = untracked(this.resolvedTexture);
 		if (!t) return null;
-		return new TextureEffect({ ...this.ctorOptions(), texture: t });
+		return new TextureEffect({ texture: t });
+	});
+
+	protected parameters = computed(() => {
+		const opts = this.options();
+		const params: Record<string, unknown> = {};
+
+		const t = this.resolvedTexture();
+		if (t) params['texture'] = t;
+		if (opts.aspectCorrection !== undefined) params['aspectCorrection'] = opts.aspectCorrection;
+		if (opts.blendFunction !== undefined) params['blendMode.blendFunction'] = opts.blendFunction;
+		if (opts.opacity !== undefined) params['blendMode.opacity.value'] = opts.opacity;
+
+		return params;
 	});
 
 	constructor() {
-		effect(() => {
-			const effect = this.effect();
-			if (!effect) return;
-
-			const nextOpacity = this.opacity() ?? 1;
-			if (effect.blendMode.opacity.value !== nextOpacity) {
-				const invalidate = this.store.invalidate();
-				effect.blendMode.opacity.value = nextOpacity;
-				invalidate();
-			}
-		});
-
-		effect(() => {
-			const effect = this.effect();
-			if (!effect) return;
-
-			const t = this.resolvedTexture();
-			if (!t || effect.texture === t) return;
-
-			const invalidate = this.store.invalidate();
-			effect.texture = t;
-			invalidate();
-		});
-
 		effect((onCleanup) => {
-			const effect = this.effect();
-			if (!effect) return;
-			onCleanup(() => effect.dispose());
+			const eff = this.effect();
+			if (!eff) return;
+			onCleanup(() => eff.dispose());
 		});
 	}
 }

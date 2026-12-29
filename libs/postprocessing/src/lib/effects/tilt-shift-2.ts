@@ -3,11 +3,10 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	ElementRef,
-	inject,
 	input,
 	viewChild,
 } from '@angular/core';
-import { NgtArgs, extend } from 'angular-three';
+import { extend } from 'angular-three';
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
 import * as THREE from 'three';
 import { NgtpEffect, NgtpEffectBlendMode, provideDefaultEffectOptions } from '../effect';
@@ -89,50 +88,103 @@ const TiltShiftShader = {
  * ```
  */
 export class TiltShift2Effect extends Effect {
-	/**
-	 * Creates a new TiltShift2Effect instance.
-	 *
-	 * @param options - Configuration options
-	 * @param options.blendFunction - How to blend with the scene
-	 * @param options.blur - Blur intensity [0, 1], can exceed 1 for more blur
-	 * @param options.taper - Taper of the focus area [0, 1]
-	 * @param options.start - Start point of focus line in screen space [x, y]
-	 * @param options.end - End point of focus line in screen space [x, y]
-	 * @param options.samples - Number of blur samples
-	 * @param options.direction - Direction of the blur
-	 */
 	constructor({
 		blendFunction = BlendFunction.NORMAL,
 		blur = 0.15, // [0, 1], can go beyond 1 for extra
 		taper = 0.5, // [0, 1], can go beyond 1 for extra
-		start = [0.5, 0.0], // [0,1] percentage x,y of screenspace
-		end = [0.5, 1.0], // [0,1] percentage x,y of screenspace
+		start = [0.5, 0.0] as number[] | THREE.Vector2, // [0,1] percentage x,y of screenspace
+		end = [0.5, 1.0] as number[] | THREE.Vector2, // [0,1] percentage x,y of screenspace
 		samples = 10.0, // number of blur samples
-		direction = [1, 1], // direction of blur
+		direction = [1, 1] as number[] | THREE.Vector2, // direction of blur
 	} = {}) {
-		super('TiltShiftEffect', TiltShiftShader.fragmentShader, {
+		super('TiltShift2Effect', TiltShiftShader.fragmentShader, {
 			blendFunction,
 			attributes: EffectAttribute.CONVOLUTION,
 			uniforms: new Map<string, THREE.Uniform<number | number[]>>([
 				['blur', new THREE.Uniform(blur)],
 				['taper', new THREE.Uniform(taper)],
-				['start', new THREE.Uniform(start)],
-				['end', new THREE.Uniform(end)],
+				['start', new THREE.Uniform(start instanceof THREE.Vector2 ? [start.x, start.y] : start)],
+				['end', new THREE.Uniform(end instanceof THREE.Vector2 ? [end.x, end.y] : end)],
 				['samples', new THREE.Uniform(samples)],
-				['direction', new THREE.Uniform(direction)],
+				[
+					'direction',
+					new THREE.Uniform(direction instanceof THREE.Vector2 ? [direction.x, direction.y] : direction),
+				],
 			]),
 		});
+	}
+
+	private getUniform<T>(name: string, fallback: T): T {
+		return (this.uniforms.get(name)?.value as T | undefined) ?? fallback;
+	}
+
+	private setUniform(name: string, value: number | number[]): void {
+		const uniform = this.uniforms.get(name);
+		if (uniform) uniform.value = value;
+	}
+
+	/** Blur intensity, typically 0 to 1. */
+	get blur(): number {
+		return this.getUniform('blur', 0.15);
+	}
+
+	set blur(value: number) {
+		this.setUniform('blur', value);
+	}
+
+	/** Taper of the focus gradient, typically 0 to 1. */
+	get taper(): number {
+		return this.getUniform('taper', 0.5);
+	}
+
+	set taper(value: number) {
+		this.setUniform('taper', value);
+	}
+
+	/** Start point of the focus line in normalized screen space. */
+	get start(): number[] {
+		return this.getUniform('start', [0.5, 0.0]);
+	}
+
+	set start(value: number[] | THREE.Vector2) {
+		this.setUniform('start', value instanceof THREE.Vector2 ? [value.x, value.y] : value);
+	}
+
+	/** End point of the focus line in normalized screen space. */
+	get end(): number[] {
+		return this.getUniform('end', [0.5, 1.0]);
+	}
+
+	set end(value: number[] | THREE.Vector2) {
+		this.setUniform('end', value instanceof THREE.Vector2 ? [value.x, value.y] : value);
+	}
+
+	/** Number of blur samples. */
+	get samples(): number {
+		return this.getUniform('samples', 10.0);
+	}
+
+	set samples(value: number) {
+		this.setUniform('samples', value);
+	}
+
+	/** Direction vector of the blur. */
+	get direction(): number[] {
+		return this.getUniform('direction', [1, 1]);
+	}
+
+	set direction(value: number[] | THREE.Vector2) {
+		this.setUniform('direction', value instanceof THREE.Vector2 ? [value.x, value.y] : value);
 	}
 }
 
 /**
  * Configuration options for the TiltShift2 effect.
- * Derived from TiltShift2Effect constructor parameters.
  */
 export type TiltShift2EffectOptions = Partial<NonNullable<ConstructorParameters<typeof TiltShift2Effect>[0]>>;
 
 /**
- * Angular component that applies an alternative line-based tilt-shift effect.
+ * Applies an alternative line-based tilt-shift effect.
  *
  * @example
  * ```html
@@ -146,25 +198,19 @@ export type TiltShift2EffectOptions = Partial<NonNullable<ConstructorParameters<
 @Component({
 	selector: 'ngtp-tilt-shift2',
 	template: `
-		<ngt-tilt-shift2-effect #effect *args="[options()]" [camera]="hostEffect.camera()">
+		<ngt-tilt-shift2-effect #effect [parameters]="options()">
 			<ngtp-effect-blend-mode />
 			<ng-content />
 		</ngt-tilt-shift2-effect>
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [NgtArgs, NgtpEffectBlendMode],
+	imports: [NgtpEffectBlendMode],
 	hostDirectives: [{ directive: NgtpEffect, inputs: ['blendFunction', 'opacity'] }],
 	providers: [provideDefaultEffectOptions({ blendFunction: BlendFunction.NORMAL })],
 })
 export class NgtpTiltShift2 {
-	/**
-	 * Configuration options for the tilt-shift effect.
-	 * @see TiltShift2EffectOptions
-	 */
 	options = input({} as Omit<TiltShift2EffectOptions, 'blendFunction'>);
-
-	protected hostEffect = inject(NgtpEffect, { host: true });
 
 	effectRef = viewChild<ElementRef<TiltShift2Effect>>('effect');
 

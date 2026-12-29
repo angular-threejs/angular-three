@@ -22,7 +22,7 @@ import { NgtpEffectGroup } from './effect-group';
 import { NgtpAutofocus } from './effects/autofocus';
 import { NgtpBloom } from './effects/bloom';
 import { NgtpBrightnessContrast } from './effects/brightness-contrast';
-import { NgtpChromaticAberration } from './effects/chromatic-abberation';
+import { NgtpChromaticAberration } from './effects/chromatic-aberration';
 import { NgtpDepth } from './effects/depth';
 import { NgtpDepthOfField } from './effects/depth-of-field';
 import { NgtpGlitch } from './effects/glitch';
@@ -404,7 +404,7 @@ describe('NgtpEffectComposer', () => {
 
 		it('uses custom renderPass factory as initial pass and disposes it on composer teardown', () => {
 			let createdPass: BorrowedUserPass | null = null;
-			const factory = vi.fn((_scene: THREE.Scene, _camera: THREE.Camera) => {
+			const factory = vi.fn<(scene: THREE.Scene, camera: THREE.Camera) => BorrowedUserPass>(() => {
 				createdPass = new BorrowedUserPass();
 				return createdPass;
 			});
@@ -704,8 +704,8 @@ describe('NgtpEffectComposer', () => {
 			@Component({
 				template: `
 					<ngtp-effect-composer #composer>
-						<ngtp-bloom #bloom />
-						<ngtp-noise #noise [options]="noiseOptions()" />
+						<ngtp-noise #noise />
+						<ngtp-bloom #bloom [options]="bloomOptions()" />
 						<ngtp-vignette #vignette />
 					</ngtp-effect-composer>
 				`,
@@ -714,18 +714,18 @@ describe('NgtpEffectComposer', () => {
 				changeDetection: ChangeDetectionStrategy.OnPush,
 			})
 			class HostScene {
-				noiseOptions = signal({ premultiply: false });
+				bloomOptions = signal({ mipmapBlur: false });
 				composer = viewChild.required<NgtpEffectComposer>('composer');
-				bloom = viewChild.required<NgtpBloom>('bloom');
 				noise = viewChild.required<NgtpNoise>('noise');
+				bloom = viewChild.required<NgtpBloom>('bloom');
 				vignette = viewChild.required<NgtpVignette>('vignette');
 			}
 
 			const { fixture, sceneGraphComponentRef } = createPostprocessingTestBed(HostScene);
 
 			const host = sceneGraphComponentRef.instance;
-			const initialBloom = host.bloom().effectRef()?.nativeElement;
 			const initialNoise = host.noise().effectRef()?.nativeElement;
+			const initialBloom = host.bloom().effectRef()?.nativeElement;
 			const initialVignette = host.vignette().effectRef()?.nativeElement;
 
 			const getFirstEffectPassEffects = () => {
@@ -736,15 +736,15 @@ describe('NgtpEffectComposer', () => {
 				return pass ? getPassEffects(pass) : [];
 			};
 
-			expect(getFirstEffectPassEffects()).toEqual([initialBloom, initialNoise, initialVignette]);
+			expect(getFirstEffectPassEffects()).toEqual([initialNoise, initialBloom, initialVignette]);
 
-			host.noiseOptions.set({ premultiply: true });
+			host.bloomOptions.set({ mipmapBlur: true });
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
-			const replacedNoise = host.noise().effectRef()?.nativeElement;
-			expect(replacedNoise).not.toBe(initialNoise);
-			expect(getFirstEffectPassEffects()).toEqual([initialBloom, replacedNoise, initialVignette]);
+			const replacedBloom = host.bloom().effectRef()?.nativeElement;
+			expect(replacedBloom).not.toBe(initialBloom);
+			expect(getFirstEffectPassEffects()).toEqual([initialNoise, replacedBloom, initialVignette]);
 		});
 
 		it('preserves EffectPass identity across opacity and blendFunction updates on a child effect', () => {
@@ -832,11 +832,11 @@ describe('NgtpEffectComposer', () => {
 				template: `
 					<ngtp-effect-composer #composer [options]="{ mergeMode: 'none' }">
 						<custom-effect-wrapper>
-							<ngtp-bloom #bloom />
+							<ngtp-noise #noise />
 						</custom-effect-wrapper>
 						@if (showMiddle()) {
 							<div>
-								<ngtp-noise #noise [options]="noiseOptions()" />
+								<ngtp-bloom #bloom [options]="bloomOptions()" />
 							</div>
 						}
 						<ngtp-vignette #vignette />
@@ -848,10 +848,10 @@ describe('NgtpEffectComposer', () => {
 			})
 			class HostScene {
 				showMiddle = signal(true);
-				noiseOptions = signal({ premultiply: false });
+				bloomOptions = signal({ mipmapBlur: false });
 				composer = viewChild.required<NgtpEffectComposer>('composer');
-				bloom = viewChild.required<NgtpBloom>('bloom');
-				noise = viewChild<NgtpNoise>('noise');
+				noise = viewChild.required<NgtpNoise>('noise');
+				bloom = viewChild<NgtpBloom>('bloom');
 				vignette = viewChild.required<NgtpVignette>('vignette');
 			}
 
@@ -864,30 +864,33 @@ describe('NgtpEffectComposer', () => {
 					.passes.filter((p): p is EffectPass => p instanceof EffectPass)
 					.flatMap((p) => getPassEffects(p));
 
+			const initialMiddle = host.bloom()?.effectRef()?.nativeElement;
 			expect(getOrderedEffects()).toEqual([
-				host.bloom().effectRef()?.nativeElement,
-				host.noise()?.effectRef()?.nativeElement,
+				host.noise().effectRef()?.nativeElement,
+				initialMiddle,
 				host.vignette().effectRef()?.nativeElement,
 			]);
 
 			// recreate middle effect wrapped in a DOM element
-			host.noiseOptions.set({ premultiply: true });
+			host.bloomOptions.set({ mipmapBlur: true });
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
+			const replacedMiddle = host.bloom()?.effectRef()?.nativeElement;
+			expect(replacedMiddle).not.toBe(initialMiddle);
 			expect(getOrderedEffects()).toEqual([
-				host.bloom().effectRef()?.nativeElement,
-				host.noise()?.effectRef()?.nativeElement,
+				host.noise().effectRef()?.nativeElement,
+				replacedMiddle,
 				host.vignette().effectRef()?.nativeElement,
 			]);
 
-			// toggle @if off and back on: middle effect returns between bloom and vignette
+			// toggle @if off and back on: middle effect returns between noise and vignette
 			host.showMiddle.set(false);
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
 			expect(getOrderedEffects()).toEqual([
-				host.bloom().effectRef()?.nativeElement,
+				host.noise().effectRef()?.nativeElement,
 				host.vignette().effectRef()?.nativeElement,
 			]);
 
@@ -896,8 +899,8 @@ describe('NgtpEffectComposer', () => {
 			TestBed.flushEffects();
 
 			expect(getOrderedEffects()).toEqual([
-				host.bloom().effectRef()?.nativeElement,
-				host.noise()?.effectRef()?.nativeElement,
+				host.noise().effectRef()?.nativeElement,
+				host.bloom()?.effectRef()?.nativeElement,
 				host.vignette().effectRef()?.nativeElement,
 			]);
 		});

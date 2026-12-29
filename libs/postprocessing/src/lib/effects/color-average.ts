@@ -3,56 +3,59 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	ElementRef,
+	computed,
+	inject,
 	input,
 	viewChild,
 } from '@angular/core';
-import { NgtArgs, extend } from 'angular-three';
-import { mergeInputs } from 'ngxtension/inject-inputs';
+import { extend } from 'angular-three';
 import { BlendFunction, ColorAverageEffect } from 'postprocessing';
+import { NgtpEffect } from '../effect';
 
 /**
- * Angular component that applies a color averaging effect to the scene.
- *
- * This effect converts the scene to grayscale by averaging the color channels,
- * which can create a desaturated or monochrome look.
+ * Configuration options for the color average effect.
+ */
+export interface ColorAverageEffectOptions {
+	blendFunction?: BlendFunction;
+}
+
+/**
+ * Converts the scene to grayscale by averaging color channels.
  *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-color-average />
- * </ngtp-effect-composer>
- * ```
- *
- * @example
- * ```html
- * <!-- With custom blend function -->
- * <ngtp-effect-composer>
- *   <ngtp-color-average [options]="{ blendFunction: BlendFunction.MULTIPLY }" />
+ *     <ngtp-color-average />
  * </ngtp-effect-composer>
  * ```
  */
 @Component({
 	selector: 'ngtp-color-average',
 	template: `
-		<ngt-color-average-effect #effect *args="[options().blendFunction]">
+		<ngt-color-average-effect #effect [parameters]="parameters()">
 			<ng-content />
 		</ngt-color-average-effect>
 	`,
-	imports: [NgtArgs],
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
+	hostDirectives: [{ directive: NgtpEffect, inputs: ['blendFunction', 'opacity'] }],
 })
 export class NgtpColorAverage {
-	/**
-	 * Configuration options for the color average effect.
-	 * @default { blendFunction: BlendFunction.NORMAL }
-	 */
-	options = input(
-		{ blendFunction: BlendFunction.NORMAL },
-		{ transform: mergeInputs({ blendFunction: BlendFunction.NORMAL }) },
-	);
+	options = input({} as ColorAverageEffectOptions);
+
+	private hostEffect = inject(NgtpEffect, { host: true });
 
 	effectRef = viewChild<ElementRef<ColorAverageEffect>>('effect');
+
+	protected parameters = computed(() => {
+		const params: Record<string, unknown> = {
+			'blendMode.blendFunction':
+				this.hostEffect.blendFunction() ?? this.options().blendFunction ?? BlendFunction.NORMAL,
+		};
+		const opacity = this.hostEffect.opacity();
+		if (opacity !== undefined) params['blendMode.opacity.value'] = opacity;
+		return params;
+	});
 
 	constructor() {
 		extend({ ColorAverageEffect });

@@ -3,59 +3,77 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	ElementRef,
+	computed,
+	effect,
 	inject,
 	input,
 	viewChild,
 } from '@angular/core';
-import { NgtArgs, extend } from 'angular-three';
+import { extend } from 'angular-three';
 import { DotScreenEffect } from 'postprocessing';
 import { NgtpEffect, NgtpEffectBlendMode } from '../effect';
 
 /**
  * Configuration options for the dot screen effect.
- * Derived from DotScreenEffect constructor parameters.
  */
 export type DotScreenEffectOptions = Partial<NonNullable<ConstructorParameters<typeof DotScreenEffect>[0]>>;
 
 /**
- * Angular component that applies a dot screen effect to the scene.
- *
- * This effect overlays a pattern of dots on the scene, creating a halftone
- * or comic book style appearance.
+ * Applies a dot screen halftone effect to the scene.
  *
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-dot-screen [options]="{ scale: 1.5, angle: Math.PI * 0.25 }" />
+ *     <ngtp-dot-screen [options]="{ scale: 1.5, angle: Math.PI * 0.25 }" />
  * </ngtp-effect-composer>
  * ```
  */
 @Component({
 	selector: 'ngtp-dot-screen',
 	template: `
-		<ngt-dot-screen-effect #effect *args="[options()]" [camera]="hostEffect.camera()">
+		<ngt-dot-screen-effect #effect [parameters]="parameters()">
 			<ngtp-effect-blend-mode />
 			<ng-content />
 		</ngt-dot-screen-effect>
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [NgtArgs, NgtpEffectBlendMode],
+	imports: [NgtpEffectBlendMode],
 	hostDirectives: [{ directive: NgtpEffect, inputs: ['blendFunction', 'opacity'] }],
 })
 export class NgtpDotScreen {
-	/**
-	 * Configuration options for the dot screen effect.
-	 * @see DotScreenEffectOptions
-	 */
 	options = input({} as Omit<DotScreenEffectOptions, 'blendFunction'>);
 
-	/** Reference to the host NgtpEffect directive */
-	protected hostEffect = inject(NgtpEffect, { host: true });
+	private hostEffect = inject(NgtpEffect, { host: true });
 
 	effectRef = viewChild<ElementRef<DotScreenEffect>>('effect');
 
+	protected parameters = computed(() => {
+		const { scale } = this.options();
+		return scale !== undefined ? { scale } : {};
+	});
+
 	constructor() {
 		extend({ DotScreenEffect });
+
+		let lastEffect: DotScreenEffect | undefined;
+		let lastAngle = Math.PI * 0.5;
+
+		effect(() => {
+			const eff = this.effectRef()?.nativeElement;
+			if (!eff) return;
+
+			if (eff !== lastEffect) {
+				lastEffect = eff;
+				lastAngle = Math.PI * 0.5;
+			}
+
+			const nextAngle = this.options().angle ?? Math.PI * 0.5;
+			if (nextAngle !== lastAngle) {
+				eff.angle = nextAngle;
+				lastAngle = nextAngle;
+				this.hostEffect.invalidate()();
+			}
+		});
 	}
 }

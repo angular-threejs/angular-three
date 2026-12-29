@@ -9,18 +9,24 @@ import {
 	input,
 	isDevMode,
 } from '@angular/core';
-import { injectStore, NgtArgs, NgtSelectionApi, omit, pick, resolveRef } from 'angular-three';
+import { injectStore, NgtArgs, NgtSelectionApi, pick, resolveRef } from 'angular-three';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { OutlineEffect } from 'postprocessing';
 import * as THREE from 'three';
 import { NgtpEffectComposer } from '../effect-composer';
-import { areOptionsEqual } from '../pass-utils';
+import { applyResolution } from './live-helpers';
 
 /**
  * Configuration options for the outline effect.
  * Extends OutlineEffect options with selection management.
  */
-export type NgtpOutlineOptions = ConstructorParameters<typeof OutlineEffect>[2] & {
+export type NgtpOutlineOptions = Omit<
+	NonNullable<ConstructorParameters<typeof OutlineEffect>[2]>,
+	'visibleEdgeColor' | 'hiddenEdgeColor'
+> & {
+	visibleEdgeColor?: THREE.ColorRepresentation;
+	hiddenEdgeColor?: THREE.ColorRepresentation;
+
 	/**
 	 * Array of objects to outline.
 	 * Can be Object3D instances or ElementRefs.
@@ -33,6 +39,8 @@ export type NgtpOutlineOptions = ConstructorParameters<typeof OutlineEffect>[2] 
 	 * @default 10
 	 */
 	selectionLayer: number;
+
+	opacity?: number;
 };
 
 const defaultOptions: NgtpOutlineOptions = {
@@ -65,7 +73,7 @@ const defaultOptions: NgtpOutlineOptions = {
 @Component({
 	selector: 'ngtp-outline',
 	template: `
-		<ngt-primitive *args="[effect()]" />
+		<ngt-primitive *args="[effect()]" [parameters]="parameters()" />
 	`,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,11 +92,30 @@ export class NgtpOutline {
 
 	private selection = pick(this.options, 'selection');
 	private selectionLayer = pick(this.options, 'selectionLayer');
-	private effectOptions = omit(this.options, ['selection', 'selectionLayer'], areOptionsEqual);
 
-	effect = computed(
-		() => new OutlineEffect(this.effectComposer.scene(), this.effectComposer.camera(), this.effectOptions()),
-	);
+	effect = computed(() => new OutlineEffect(this.effectComposer.scene(), this.effectComposer.camera()));
+
+	protected parameters = computed(() => {
+		const opts = this.options();
+		const params: Record<string, unknown> = {};
+
+		if (opts.edgeStrength !== undefined) params['edgeStrength'] = opts.edgeStrength;
+		if (opts.pulseSpeed !== undefined) params['pulseSpeed'] = opts.pulseSpeed;
+		if (opts.patternScale !== undefined) params['patternScale'] = opts.patternScale;
+		if (opts.visibleEdgeColor !== undefined) params['visibleEdgeColor'] = opts.visibleEdgeColor;
+		if (opts.hiddenEdgeColor !== undefined) params['hiddenEdgeColor'] = opts.hiddenEdgeColor;
+		if (opts.xRay !== undefined) params['xRay'] = opts.xRay;
+		if (opts.multisampling !== undefined) params['multisampling'] = opts.multisampling;
+		if ('patternTexture' in opts && opts.patternTexture !== undefined) {
+			params['patternTexture'] = opts.patternTexture;
+		}
+		if (opts.blur !== undefined) params['blurPass.enabled'] = opts.blur;
+		if (opts.kernelSize !== undefined) params['blurPass.kernelSize'] = opts.kernelSize;
+		if (opts.blendFunction !== undefined) params['blendMode.blendFunction'] = opts.blendFunction;
+		if (opts.opacity !== undefined) params['blendMode.opacity.value'] = opts.opacity;
+
+		return params;
+	});
 
 	constructor() {
 		if (isDevMode()) {
@@ -103,18 +130,21 @@ export class NgtpOutline {
 			});
 		}
 
+		effect(() => {
+			const eff = this.effect();
+			if (applyResolution(eff.resolution, this.options(), 0.5)) {
+				this.store.snapshot.invalidate();
+			}
+		});
+
 		effect((onCleanup) => {
-			const effect = this.effect();
-			onCleanup(() => effect.dispose());
+			const eff = this.effect();
+			onCleanup(() => eff.dispose());
 		});
 
 		effect(() => {
-			const [effect, invalidate, selectionLayer] = [
-				this.effect(),
-				this.store.invalidate(),
-				this.selectionLayer(),
-			];
-			effect.selection.layer = selectionLayer;
+			const [eff, invalidate, selectionLayer] = [this.effect(), this.store.invalidate(), this.selectionLayer()];
+			eff.selection.layer = selectionLayer;
 			invalidate();
 		});
 
@@ -155,7 +185,7 @@ export class NgtpOutline {
 		const selection = selected();
 		if (!selection || selection.length === 0) return;
 
-		const [effect, invalidate] = [_effect(), _invalidate()];
+		const [eff, invalidate] = [_effect(), _invalidate()];
 
 		const objects: THREE.Object3D[] = [];
 		for (const el of selection) {
@@ -166,11 +196,11 @@ export class NgtpOutline {
 
 		if (objects.length === 0) return;
 
-		effect.selection.set(objects);
+		eff.selection.set(objects);
 		invalidate();
 
 		return () => {
-			effect.selection.clear();
+			eff.selection.clear();
 			invalidate();
 		};
 	}

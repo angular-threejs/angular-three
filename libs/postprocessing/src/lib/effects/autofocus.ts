@@ -11,14 +11,14 @@ import {
 	input,
 	viewChild,
 } from '@angular/core';
-import { NgtArgs, NgtVector3, beforeRender, injectStore, omit, pick, vector3 } from 'angular-three';
+import { NgtArgs, NgtVector3, beforeRender, injectStore, pick, vector3 } from 'angular-three';
 import { easing } from 'maath';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { DepthOfFieldEffect, MaskFunction } from 'postprocessing';
 import * as THREE from 'three';
 import { NgtpDepthPicking } from '../depth-picking';
 import { NgtpEffectComposer } from '../effect-composer';
-import { areOptionsEqual } from '../pass-utils';
+import { applyResolution, buildDofParameters, syncDofMaskFunction } from './live-helpers';
 
 type DOFOptions = NonNullable<ConstructorParameters<typeof DepthOfFieldEffect>[1]>;
 
@@ -31,6 +31,8 @@ export type AutofocusOptions = DOFOptions & {
 	debug?: number;
 	manual?: boolean;
 	smoothTime?: number;
+	maskFunction?: MaskFunction;
+	opacity?: number;
 };
 
 /**
@@ -62,7 +64,7 @@ const defaultOptions: AutofocusOptions = {
 	selector: 'ngtp-autofocus',
 	template: `
 		<ngtp-depth-picking />
-		<ngt-primitive *args="[dofEffect()]" />
+		<ngt-primitive *args="[dofEffect()]" [parameters]="parameters()" />
 		@if (debugSize(); as debugSize) {
 			<ngt-mesh #hitpointMesh>
 				<ngt-sphere-geometry *args="[debugSize, 16, 16]" />
@@ -105,22 +107,57 @@ export class NgtpAutofocus implements AutofocusApi {
 	private targetMeshRef = viewChild<ElementRef<THREE.Mesh>>('targetMesh');
 
 	private target = vector3(this.options, 'target', true);
-	private dofOptions = omit(this.options, ['target', 'mouse', 'debug', 'manual', 'smoothTime'], areOptionsEqual);
 
 	dofEffect = computed(() => {
-		const [camera, dofOptions] = [this.effectComposer.camera(), this.dofOptions()];
-		const dof = new DepthOfFieldEffect(camera, dofOptions);
+		const dof = new DepthOfFieldEffect(this.effectComposer.camera());
 		// temporary fix that restores DOF 6.21.3 behavior, everything since then lets shapes leak through the blur
 		dof.maskFunction = MaskFunction.MULTIPLY_RGB_SET_ALPHA;
 		dof.target = this.currentTarget.clone();
 		return dof;
 	});
 
+	protected parameters = computed(() => buildDofParameters(this.options()));
+
 	constructor() {
 		inject(DestroyRef).onDestroy(() => {
 			this.destroyed = true;
 			this.pickSourceVersion++;
 			this.autoSourceVersion++;
+		});
+
+		effect(() => {
+			const dof = this.dofEffect();
+			const opts = this.options();
+			const changedMain = applyResolution(dof.resolution, opts, 0.5);
+			const changedBlur = applyResolution(dof.blurPass.resolution, opts, 0.5);
+			const changedMask = syncDofMaskFunction(dof, opts.maskFunction);
+			if (changedMain || changedBlur || changedMask) {
+				this.store.snapshot.invalidate();
+			}
+		});
+
+		let lastFocusDof: DepthOfFieldEffect | undefined;
+		let hadFocusOption = false;
+		effect(() => {
+			const [dof, opts] = [this.dofEffect(), this.options()];
+			if (dof !== lastFocusDof) {
+				lastFocusDof = dof;
+				hadFocusOption = false;
+			}
+			const nextFocus = opts.focusDistance ?? opts.worldFocusDistance;
+			if (nextFocus !== undefined) {
+				hadFocusOption = true;
+				if (dof.cocMaterial.focusDistance !== nextFocus) {
+					dof.cocMaterial.focusDistance = nextFocus;
+					this.store.snapshot.invalidate();
+				}
+			} else if (hadFocusOption) {
+				hadFocusOption = false;
+				if (dof.cocMaterial.focusDistance !== 3) {
+					dof.cocMaterial.focusDistance = 3;
+					this.store.snapshot.invalidate();
+				}
+			}
 		});
 
 		// cleanup dof effect

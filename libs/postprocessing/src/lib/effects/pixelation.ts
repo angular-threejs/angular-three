@@ -1,5 +1,5 @@
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, effect, input } from '@angular/core';
-import { NgtArgs, pick } from 'angular-three';
+import { NgtArgs } from 'angular-three';
 import { mergeInputs } from 'ngxtension/inject-inputs';
 import { PixelationEffect } from 'postprocessing';
 
@@ -23,14 +23,14 @@ export interface PixelationOptions {
  * @example
  * ```html
  * <ngtp-effect-composer>
- *   <ngtp-pixelation [options]="{ granularity: 10 }" />
+ *     <ngtp-pixelation [options]="{ granularity: 10 }" />
  * </ngtp-effect-composer>
  * ```
  */
 @Component({
 	selector: 'ngtp-pixelation',
 	template: `
-		<ngt-primitive *args="[effect()]" />
+		<ngt-primitive *args="[effect()]" [parameters]="parameters()" />
 	`,
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -44,15 +44,15 @@ export class NgtpPixelation {
 	 */
 	options = input({ granularity: 5 } as PixelationOptions, { transform: mergeInputs({ granularity: 5 }) });
 
-	private granularity = pick(this.options, 'granularity');
-
 	/** The underlying PixelationEffect instance */
-	effect = computed(() => new PixelationEffect(this.granularity()));
+	effect = computed(() => new PixelationEffect(5));
+
+	protected parameters = computed(() => ({ granularity: this.options().granularity ?? 5 }));
 
 	constructor() {
 		effect((onCleanup) => {
-			const effect = this.effect();
-			onCleanup(() => effect.dispose());
+			const eff = this.effect();
+			onCleanup(() => eff.dispose());
 		});
 	}
 }

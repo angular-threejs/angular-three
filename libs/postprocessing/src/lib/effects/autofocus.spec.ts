@@ -44,10 +44,12 @@ describe('NgtpAutofocus', () => {
 	afterEach(() => vi.restoreAllMocks());
 
 	describe('AutofocusApi, MaskFunction, and DOF identity stability', () => {
-		it('exposes AutofocusApi, sets MULTIPLY_RGB_SET_ALPHA, preserves dofEffect across all 5 autofocus-only options, and recreates with copied currentTarget on DOF option change', async () => {
+		it('exposes AutofocusApi, sets MULTIPLY_RGB_SET_ALPHA, preserves dofEffect across autofocus and live DOF options, and recreates with copied currentTarget on camera change', async () => {
+			const nextCamera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+
 			@Component({
 				template: `
-					<ngtp-effect-composer [options]="{ multisampling: 0 }">
+					<ngtp-effect-composer [options]="{ multisampling: 0, camera: camera() }">
 						<ngtp-autofocus #af [options]="options()" />
 					</ngtp-effect-composer>
 				`,
@@ -56,6 +58,7 @@ describe('NgtpAutofocus', () => {
 				changeDetection: ChangeDetectionStrategy.OnPush,
 			})
 			class HostScene {
+				camera = signal<THREE.Camera | undefined>(undefined);
 				options = signal<AutofocusOptions>({});
 				af = viewChild.required<NgtpAutofocus>('af');
 			}
@@ -100,7 +103,7 @@ describe('NgtpAutofocus', () => {
 			await advance(1, 0.016);
 			expect(initialDof.target?.toArray()).toEqual([2, 3, -4]);
 
-			// changing a DOF option recreates dofEffect, disposes previous once, and copies currentTarget
+			// changing a live DOF option updates dofEffect in place without disposing
 			const disposeSpy = vi.spyOn(initialDof, 'dispose');
 			host.options.set({
 				target: [2, 3, -4],
@@ -113,8 +116,18 @@ describe('NgtpAutofocus', () => {
 			fixture.detectChanges();
 			TestBed.flushEffects();
 
+			expect(api.dofEffect()).toBe(initialDof);
+			expect(initialDof.bokehScale).toBe(5);
+			expect(disposeSpy).not.toHaveBeenCalled();
+
+			// changing composer camera recreates dofEffect, disposes previous once, and copies currentTarget
+			host.camera.set(nextCamera);
+			fixture.detectChanges();
+			TestBed.flushEffects();
+
 			const nextDof = api.dofEffect();
 			expect(nextDof).not.toBe(initialDof);
+			expect(nextDof.bokehScale).toBe(5);
 			expect(nextDof.defines.get('MASK_FUNCTION')).toBe(MaskFunction.MULTIPLY_RGB_SET_ALPHA.toFixed(0));
 			expect(disposeSpy).toHaveBeenCalledTimes(1);
 			expect(nextDof.target?.toArray()).toEqual([2, 3, -4]);
