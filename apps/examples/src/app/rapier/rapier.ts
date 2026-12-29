@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import routes from './rapier.routes';
+import { rapierExamplePaths } from './rapier.routes';
 
 @Component({
 	template: `
@@ -29,5 +29,5 @@ import routes from './rapier.routes';
 	host: { class: 'rapier' },
 })
 export default class Rapier {
-	protected examples = routes[0].children?.filter((route) => !!route.path).map((route) => route.path) || [];
+	protected examples = rapierExamplePaths;
 }
