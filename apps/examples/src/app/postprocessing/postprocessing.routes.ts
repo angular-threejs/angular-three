@@ -65,6 +65,17 @@ const routes: Routes = [
 		},
 	},
 	{
+		path: 'lensflare',
+		loadComponent: () => import('./lensflare/lensflare'),
+		data: {
+			credits: {
+				title: 'pmndrs/examples — Lens Flare',
+				link: 'https://github.com/pmndrs/examples/tree/main/examples/lensflare',
+				class: 'text-white',
+			},
+		},
+	},
+	{
 		path: '',
 		redirectTo: 'basic',
 		pathMatch: 'full',

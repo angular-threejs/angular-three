@@ -71,6 +71,39 @@ const routes: Routes = [
 		},
 	},
 	{
+		path: 'gpgpu-curl-noise',
+		loadComponent: () => import('./gpgpu-curl-noise/gpgpu-curl-noise'),
+		data: {
+			credits: {
+				title: 'pmndrs/examples — GPGPU Curl Noise DOF',
+				link: 'https://github.com/pmndrs/examples/tree/main/examples/gpgpu-curl-noise-dof',
+				class: 'text-white',
+			},
+		},
+	},
+	{
+		path: 'diamond-refraction',
+		loadComponent: () => import('./diamond-refraction/diamond-refraction'),
+		data: {
+			credits: {
+				title: 'pmndrs/examples — Diamond Refraction',
+				link: 'https://github.com/pmndrs/examples/tree/main/examples/diamond-refraction',
+				class: 'text-slate-900',
+			},
+		},
+	},
+	{
+		path: 'spotlight-shadows',
+		loadComponent: () => import('./spotlight-shadows/spotlight-shadows'),
+		data: {
+			credits: {
+				title: 'pmndrs/examples — Spotlight Shadows',
+				link: 'https://github.com/pmndrs/examples/tree/main/examples/spotlight-shadows',
+				class: 'text-white',
+			},
+		},
+	},
+	{
 		path: '',
 		redirectTo: 'basic',
 		pathMatch: 'full',
