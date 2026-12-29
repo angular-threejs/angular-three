@@ -113,11 +113,11 @@ describe('NgtpEffectComposer', () => {
 			const bloomEffect = host.bloom().effectRef()?.nativeElement;
 			const dofEffect = host.autofocus().dofEffect();
 			const depthPickingPass = oldComposer.passes.find((p) => p instanceof DepthPickingPass);
-			const copyPass = oldComposer.passes.find((p) => p instanceof CopyPass);
 
 			expect(bloomEffect).toBeDefined();
 			expect(depthPickingPass).toBeDefined();
-			expect(copyPass).toBeDefined();
+			// autofocus embeds NgtpDepthPicking before DepthOfFieldEffect, so no wasted CopyPass is allocated mid-chain
+			expect(oldComposer.passes.find((p) => p instanceof CopyPass)).toBeUndefined();
 			expect(oldComposer.passes).toContain(userPass);
 
 			const oldComposerDispose = vi.spyOn(oldComposer, 'dispose');
@@ -125,7 +125,6 @@ describe('NgtpEffectComposer', () => {
 			const dofDispose = vi.spyOn(dofEffect, 'dispose');
 			const userPassDispose = vi.spyOn(userPass, 'dispose');
 			const depthPickingDispose = depthPickingPass ? vi.spyOn(depthPickingPass, 'dispose') : vi.fn();
-			const copyPassDispose = copyPass ? vi.spyOn(copyPass, 'dispose') : vi.fn();
 
 			host.multisampling.set(4);
 			fixture.detectChanges();
@@ -139,11 +138,10 @@ describe('NgtpEffectComposer', () => {
 			expect(dofDispose).not.toHaveBeenCalled();
 			expect(userPassDispose).not.toHaveBeenCalled();
 			expect(depthPickingDispose).not.toHaveBeenCalled();
-			expect(copyPassDispose).not.toHaveBeenCalled();
 
 			expect(newComposer.passes).toContain(userPass);
 			expect(newComposer.passes).toContain(depthPickingPass);
-			expect(newComposer.passes).toContain(copyPass);
+			expect(newComposer.passes.find((p) => p instanceof CopyPass)).toBeUndefined();
 
 			userPass.dispose();
 		});
